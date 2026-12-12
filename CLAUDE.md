@@ -1,0 +1,112 @@
+# CLAUDE.md
+
+Instructions for Claude Code working in this repo. Read this file fully before doing anything, then read the
+doc for the milestone you are working on. Keep this file current: if you learn something that contradicts it,
+fix it here in the same change.
+
+## What this project is
+
+Pathir mini project (brief from Johannis Clifford-Flower, Dec 2026): in simulation, a single arm with a parallel
+gripper holds a folded cloth and wipes a ~120 x 60 cm hotel desk the way a 5-star housekeeper would. Deliverables:
+a scripted baseline, a learned policy (ACT and/or Diffusion) trained on demos from that baseline, a comparison,
+a short video, and half a page on what was hard and what to do next.
+
+The owner (Galanafai) wants this done in **few hours**. Prefer the smallest change that meets the milestone's
+acceptance criteria. Do not add frameworks, abstractions, or features that no milestone asks for.
+
+## Read next
+
+| Doc | When |
+|---|---|
+| `docs/BRIEF.md` | What was asked, what we changed and why, success criteria |
+| `docs/DESIGN.md` | Architecture and the design decisions (D1 to D9). Read before changing env or policy code |
+| `docs/VERIFIED_STACK.md` | Exact versions, install, every gotcha found while verifying, measured numbers |
+| `docs/MILESTONES.md` | The task list with acceptance criteria. Work top to bottom |
+| `docs/EVAL.md` | Metric definitions and the comparison protocol |
+| `docs/WRITEUP_TEMPLATE.md` | Final half-page structure |
+
+## Golden rules
+
+1. **Never change pinned versions** in `pyproject.toml` without re-running the full verification in
+   `docs/VERIFIED_STACK.md` section 6. Three of the pins exist because the newer version breaks something.
+2. **`src/deskwipe/lerobot_io.py` is the single source of truth** for observation and action layout. Recording
+   and evaluation both import it. If you change it, the existing dataset is invalid: re-record.
+3. **Measure, don't assume.** Anything about physics, axes, or reach gets checked in sim with a printed number
+   before you rely on it. Several "obvious" assumptions in this project were wrong (see VERIFIED_STACK section 3).
+4. **Run `make test` before and after every change** to env, control, scripted, or lerobot_io code.
+5. **Report results honestly.** If the learned policy is worse than the scripted one, that is the finding. Never
+   tune eval seeds, thresholds, or metric definitions to make a number look better. Eval seeds are 0 to 49;
+   recording seeds start at 1000. Keep them disjoint.
+6. Headless always: set `MUJOCO_GL=egl` (the Makefile does). OSMesa is not installed in typical containers.
+7. Writing style for docs and the write-up: plain, direct, no em dashes or double hyphens in prose, no hype.
+
+## Commands
+
+```bash
+make install            # uv venv (Python 3.12) + editable install with pinned deps
+make test               # 6 invariant tests, ~10 s on CPU (includes one full scripted episode)
+make baseline           # scripted policy on eval seeds 0-49 -> results/scripted/
+make demos              # 150 scripted demos with DART noise -> data/deskwipe/ (LeRobotDataset v3)
+make train-act          # ACT on data/deskwipe (GPU)
+make train-dp           # Diffusion Policy on data/deskwipe (GPU)
+make eval-act eval-dp   # closed-loop eval of the last checkpoints on seeds 0-49
+make compare            # markdown comparison table -> results/comparison.md
+```
+
+Override with variables, e.g. `make demos EPISODES=20`, `make eval-act SEEDS=0-9 DEVICE=cpu`.
+If `download.pytorch.org` is blocked, add `BACKBONE=null` to train targets (Diffusion also needs
+`--policy.use_group_norm=true` then; see VERIFIED_STACK 3.8).
+
+## File map
+
+```
+src/deskwipe/
+  env.py          DeskWipe robosuite env: desk, dirt, cloth, wipe rule, metrics, weld grasp
+  control.py      world-frame pose targets -> OSC_POSE delta actions; down_rot() orientation helper
+  scripted.py     ScriptedWiper: waypoint state machine + force loop (the baseline and the demo expert)
+  lerobot_io.py   features(), env_kwargs(), obs_to_frame(): the dataset/runtime contract
+  assets/cloth.xml  rigid folded-cloth pad (20x20 cm) with a fold ridge the fingers pinch
+scripts/
+  record_demos.py demos -> LeRobotDataset, with DART noise (noise executed, clean action recorded)
+  eval_policy.py  scripted or learned policy on fixed seeds -> episodes.jsonl, summary.json, mp4s
+  compare.py      results/*/summary.json -> markdown table
+tests/test_smoke.py  invariants that were measured (versions, axes, force readout, end-to-end baseline)
+```
+
+## Key facts you will otherwise get wrong
+
+These were measured on 2026-12-11. Details and evidence in `docs/VERIFIED_STACK.md`.
+
+- World frame: +x away from the robot (desk back edge), +y robot's left, +z up. Desk top at z = 0.80.
+- Robot base at x = -0.44 (not robosuite's default -0.46). This is a measured trade-off, see DESIGN D5.
+- Action (BASIC composite controller, Panda): 7-D `[dx, dy, dz, dax, day, daz, grip]`, each in [-1, 1].
+  Position scale 0.05 m per unit, rotation 0.5 rad per unit, deltas in the robot base frame. grip: -1 open, +1 close.
+- Gripper "down" orientation: `down_rot(yaw)`. The Panda's default start is `yaw = pi/2`.
+  **Fingers close along the tool x axis**, i.e. along world y at the default yaw.
+- The cloth ridge runs along the cloth's local x. Grasp yaw = cloth yaw + pi/2.
+- `env.pad_force` is the summed normal force between the pad geom and the desk geom, computed with
+  `mj_contactForce`. A resting cloth reads its own weight (1.57 N), which is tested.
+- robosuite squeezes 1-element observables to 0-d arrays. Use `np.atleast_1d` (already done in lerobot_io).
+- robosuite images come out upside down. `obs_to_frame` flips them; anything else that saves images must too.
+- `horizon = 1200` steps at 20 Hz = the brief's 60 s limit. Episodes that need more steps have failed the brief.
+- The weld grasp (`weld_grasp=True`, default) locks the cloth to the hand once both fingers touch the ridge and
+  the gripper command is positive. It releases on a negative command. See DESIGN D3.
+
+## How to work a milestone
+
+1. Read its section in `docs/MILESTONES.md`. Restate the acceptance criteria to yourself.
+2. Make the change. Keep diffs small and local.
+3. Run `make test`, then the milestone's own check command.
+4. Update `docs/MILESTONES.md` status and the "Results log" table with the numbers you got, the date, and the
+   git commit. If you discovered a new gotcha, add it to `docs/VERIFIED_STACK.md` section 3 and, if it is the
+   kind of thing that will bite again, to "Key facts" above.
+5. Commit with a message that says what changed and the measured effect.
+
+## Don'ts
+
+- Don't simulate deformable cloth (MuJoCo flex/composite). Decided against in DESIGN D2.
+- Don't subclass robosuite's `Wipe` env. It hard-asserts its own wiping tool; see DESIGN D1.
+- Don't let a learned policy output forces or joint torques. It outputs OSC pose deltas; pressure comes from the
+  controller plus the scripted force loop in demos. See DESIGN D7.
+- Don't push models or datasets to the Hugging Face Hub (`--policy.push_to_hub=false` is set everywhere).
+- Don't start long training runs on CPU. Training belongs on the GPU box (RunPod, headless).

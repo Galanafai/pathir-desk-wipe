@@ -1,0 +1,157 @@
+"""Scripted housekeeper-style wiping policy (the baseline).
+
+Plan (brief steps 1, 3, 4, 5; steps 2 and 6 are optional extensions, see docs/MILESTONES.md):
+    approach cloth -> descend -> close gripper -> lift
+    -> carry to back-left start -> press down
+    -> overlapping S-sweep, back of desk to front (rows run along the desk's long axis, y)
+    -> edges-and-corners perimeter pass
+    -> lift
+
+The policy is a waypoint state machine. `act(env)` returns the clean expert action for the current state.
+Because the action depends only on the current state, it can be used for DART-style noise injection: execute
+`action + noise`, but record the clean `action` as the label (see scripts/record_demos.py).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from .control import down_rot, pose_action
+
+
+@dataclass
+class WipeParams:
+    approach_height: float = 0.08  # m above grasp point
+    grasp_z_offset: float = 0.004  # grip_site target relative to the cloth grasp site
+    close_steps: int = 12
+    lift_height: float = 0.06
+    # Pressing: a force loop on top of OSC. Each step the commanded eef height moves by
+    # force_gain * (measured pad force - force_ref), clipped to [touch_z + z_lo, touch_z + z_hi].
+    # The pad force comes from the sim (env.pad_force); on hardware this would be a wrist F/T sensor.
+    force_ref: float = 8.0  # N
+    force_gain: float = 0.0004  # m per N per step
+    z_lo: float = -0.03
+    z_hi: float = 0.01
+    touchdown_clearance: float = 0.01  # m above touch height before the force loop takes over
+    overlap: float = 0.25  # fraction of pad width overlapped between rows
+    speed: float = 0.30  # m/s along a row
+    # pad half-extents along world x / y at the nominal grasp yaw. None = read from the cloth model.
+    pad_half_x: float | None = None
+    pad_half_y: float | None = None
+    reach_tol: float = 0.01
+    reach_max_steps: int = 80
+
+
+@dataclass
+class Segment:
+    kind: str  # "reach" | "track" | "wait"
+    points: np.ndarray  # (N, 3) world targets; for "wait" a single point
+    gripper: float
+    steps: int = 0  # for "wait"
+
+
+@dataclass
+class ScriptedWiper:
+    params: WipeParams = field(default_factory=WipeParams)
+
+    def reset(self, env):
+        p = self.params
+        # fingers close along tool x; ridge long axis is the cloth's local x -> grasp yaw = cloth yaw + pi/2
+        self.yaw = env.cloth_yaw() + np.pi / 2
+        self.rot = down_rot(self.yaw)
+        g = env.cloth_grasp_pos() + np.array([0, 0, p.grasp_z_offset])
+        # eef height when the pad just touches the desk while held: grasp target height (cloth resting on desk)
+        self.touch_z = g[2]
+        hx, hy = env.desk_size[0] / 2, env.desk_size[1] / 2
+        size = env.sim.model.geom_size[env.pad_geom_id]  # cloth local x maps to world x at the nominal yaw
+        if p.pad_half_x is None:
+            p.pad_half_x = float(size[0])
+        if p.pad_half_y is None:
+            p.pad_half_y = float(size[1])
+        top = self.touch_z + p.lift_height
+        press = self.touch_z  # nominal; the z of "track" points is replaced by the force loop
+        dt = 1.0 / env.control_freq
+        step = p.speed * dt
+
+        segs = [
+            Segment("reach", np.array([g + [0, 0, p.approach_height]]), -1.0),
+            Segment("reach", np.array([g]), -1.0),
+            Segment("wait", np.array([g]), 1.0, steps=p.close_steps),
+            Segment("reach", np.array([g + [0, 0, p.lift_height]]), 1.0),
+        ]
+
+        # S-sweep rows, back (+x) to front (-x)
+        x_back = hx - p.pad_half_x
+        x_front = -hx + p.pad_half_x
+        pitch = 2 * p.pad_half_x * (1 - p.overlap)
+        n_rows = int(np.ceil((x_back - x_front) / pitch)) + 1
+        xs = np.linspace(x_back, x_front, n_rows)
+        y_lo, y_hi = -hy + p.pad_half_y, hy - p.pad_half_y
+
+        start = np.array([xs[0], y_lo, top])
+        segs.append(Segment("reach", np.array([start]), 1.0))
+        segs.append(Segment("reach", np.array([[xs[0], y_lo, press + p.touchdown_clearance]]), 1.0))
+
+        path = []
+        for i, x in enumerate(xs):
+            ya, yb = (y_lo, y_hi) if i % 2 == 0 else (y_hi, y_lo)
+            path.append(self._line([x, ya, press], [x, yb, press], step))
+            if i + 1 < len(xs):  # short connector to the next row, staying in contact
+                path.append(self._line([x, yb, press], [xs[i + 1], yb, press], step))
+        # edges and corners last: perimeter loop (ends where the sweep ended: front edge)
+        yi = y_lo if len(xs) % 2 == 0 else y_hi
+        corners = [[x_front, yi], [x_back, yi], [x_back, -yi], [x_front, -yi], [x_front, yi]]
+        for a, b in zip(corners[:-1], corners[1:], strict=True):
+            path.append(self._line([*a, press], [*b, press], step))
+        segs.append(Segment("track", np.vstack(path), 1.0))
+        end = path[-1][-1]
+        segs.append(Segment("reach", np.array([[end[0], end[1], top]]), 1.0))
+
+        self.segments = segs
+        self.z_cmd = self.touch_z + p.touchdown_clearance
+        self.seg_i = 0
+        self.pt_i = 0
+        self.seg_steps = 0
+        self.done = False
+
+    @staticmethod
+    def _line(a, b, step):
+        a, b = np.asarray(a, float), np.asarray(b, float)
+        n = max(2, int(np.ceil(np.linalg.norm(b - a) / step)) + 1)
+        return np.linspace(a, b, n)
+
+    def act(self, env) -> np.ndarray:
+        if self.done:
+            return np.concatenate([np.zeros(6), [1.0]])
+        p = self.params
+        seg = self.segments[self.seg_i]
+        target = seg.points[min(self.pt_i, len(seg.points) - 1)].copy()
+        if seg.kind == "track":
+            self.z_cmd += p.force_gain * (env.pad_force - p.force_ref)  # too much force -> raise the pad
+            self.z_cmd = float(np.clip(self.z_cmd, self.touch_z + p.z_lo, self.touch_z + p.z_hi))
+            target[2] = self.z_cmd
+        a = pose_action(env, target, self.rot, seg.gripper)
+        self.seg_steps += 1
+
+        advance = False
+        if seg.kind == "wait":
+            a[:6] = 0.0
+            advance = self.seg_steps >= seg.steps
+        elif seg.kind == "reach":
+            close = np.linalg.norm(target - env.eef_pos()) < p.reach_tol
+            advance = close or self.seg_steps >= p.reach_max_steps
+        elif seg.kind == "track":
+            self.pt_i += 1
+            advance = self.pt_i >= len(seg.points)
+        if advance:
+            self.seg_i += 1
+            self.pt_i = 0
+            self.seg_steps = 0
+            self.done = self.seg_i >= len(self.segments)
+        return a
+
+    @property
+    def phase(self) -> str:
+        return "done" if self.done else f"{self.segments[self.seg_i].kind}{self.seg_i}"

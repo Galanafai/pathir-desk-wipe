@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+data/
+outputs/
+results/
+wandb/
+*.mp4
+!docs/media/*.mp4
+.env

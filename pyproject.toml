@@ -1,0 +1,40 @@
+[project]
+name = "deskwipe"
+version = "0.1.0"
+description = "Pathir mini project: wiping a hotel desk with a parallel-gripper arm in simulation (robosuite + LeRobot)"
+requires-python = ">=3.12,<3.13"
+# Pins are deliberate. Each one was resolved and run together on 2026-12-11; see docs/VERIFIED_STACK.md.
+# Do NOT bump mujoco: 4.x removes the `solmix` attribute robosuite 1.5.x uses, 3.10+ breaks robosuite's
+# mj_fullM call. Do NOT use robosuite 1.5.2: it pins mink==0.0.5 -> numpy<2, which conflicts with lerobot.
+dependencies = [
+    "robosuite==1.5.1",
+    "mujoco==3.3.7",
+    "mink==1.1.0",
+    "lerobot[dataset,training,diffusion]==0.7.1",
+    "numpy>=2.0,<2.6",
+    "scipy",
+    "imageio",
+    "imageio-ffmpeg",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+deskwipe = ["assets/*.xml"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

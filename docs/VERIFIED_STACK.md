@@ -1,0 +1,111 @@
+# Verified stack
+
+Everything here was installed and run together on 2026-12-11 in a headless Linux container (Python 3.12,
+2 vCPU, no GPU). Numbers are measured, not quoted from docs. If you change a pin, rerun section 6.
+
+## 1. Versions
+
+| Package | Version | Why this one |
+|---|---|---|
+| Python | 3.12 | lerobot 0.7.1 requires >= 3.12 |
+| robosuite | **1.5.1** | 1.5.2 pins `mink==0.0.5`, which needs `numpy<2`; lerobot 0.7.1 needs `numpy>=2` |
+| mujoco | **3.3.7** | 4.x: robosuite XML fails (`unrecognized attribute: 'solmix'`). 3.10 and 3.17 fail inside robosuite (`mj_fullM(): incompatible function arguments`, `AssertionError`) |
+| mink | **1.1.0** | Newest mink that accepts mujoco 3.3.7 and numpy 2. Unused at runtime (only robosuite's whole-body IK uses it) but robosuite requires it |
+| lerobot | 0.7.1 `[dataset,training,diffusion]` | Bare `lerobot` cannot import `lerobot.datasets` (needs `datasets`). `diffusion` extra brings `diffusers` |
+| numpy | 2.5.5 | resolved |
+| torch / torchvision | 2.15.0 / 0.29.2 | resolved by lerobot |
+| huggingface-hub | 1.33.0 | `diffusers` downgrades it from 2.x; `uv pip check` still passes |
+| imageio, imageio-ffmpeg | 2.38.2, 0.8.2 | mp4 writing in eval |
+
+`uv pip check` reports "All installed packages are compatible" with this set.
+
+## 2. Install
+
+```bash
+uv venv -p 3.12 .venv && source .venv/bin/activate
+uv pip install -e ".[dev]"
+export MUJOCO_GL=egl
+make test
+```
+
+On the RunPod GPU container: same commands. EGL works with or without a GPU (verified CPU-only here).
+
+## 3. Gotchas found during verification (each one cost time once)
+
+1. **robosuite 1.5.2 + lerobot 0.7.1 cannot be co-installed** (numpy conflict via mink). Use 1.5.1.
+2. **mujoco resolves to 4.x by default** and robosuite breaks. Pin 3.3.7.
+3. **Panda default "down" orientation is yaw = pi/2 in `down_rot()`**, not 0. Assuming 0 made the wrist
+   twist 90 degrees and some reach targets fail.
+4. **Fingers close along the tool x axis** (world y at default yaw). Assuming y made the fingers land on the
+   ends of the cloth ridge (seen in contact positions at y = -0.451 and -0.351, the ridge's two ends).
+5. **robosuite renders collision geoms invisibly.** `MujocoXMLObject(..., duplicate_collision_geoms=True)`
+   is needed or the cloth does not appear in camera images.
+6. **robosuite squeezes 1-element observables to 0-d arrays** (`pad_force`). `np.concatenate` fails without
+   `np.atleast_1d`.
+7. **robosuite camera images are vertically flipped.** Flip with `[::-1]` before saving or training.
+8. **ACT and Diffusion download ImageNet ResNet-18 weights** from `download.pytorch.org` at train start. In a
+   sandbox that blocks it, pass `--policy.pretrained_backbone_weights=null` (and for Diffusion also
+   `--policy.use_group_norm=true`). On RunPod, keep the default.
+9. **`lerobot-train` 0.7.1 has no `--eval_freq`**. With no `--env` it simply doesn't evaluate. We evaluate
+   with our own `scripts/eval_policy.py`.
+10. **Normalization lives in processor files, not the model.** Checkpoints contain
+    `policy_preprocessor*.safetensors/json` and `policy_postprocessor*`. Load with
+    `make_pre_post_processors(policy_cfg=cfg, pretrained_path=path, ...)`. Skipping them gives
+    garbage actions with no error.
+11. **Force spikes from fixed press depth.** See DESIGN D6. Use the force loop.
+12. **MuJoCo friction uses the max of the two geoms.** A slippery pad on a 0.6-friction desk still slides at
+    0.6. Desk friction is 0.3 in the default config.
+13. **z noise in DART demos causes 160 N spikes.** Noise is on x and y only.
+14. **`checkpoints/last`** is a symlink to the newest checkpoint dir. Safe to use in commands.
+
+## 4. Measured numbers
+
+### Contact force readout
+Cloth resting on the desk: `pad_force` = 1.572 N; cloth mass 0.160 kg x 9.81 = 1.57 N. (Unit test.)
+
+### Reach (eef position error after a goto, eef 4.5 cm above the desk, base at -0.40, default yaw)
+Front and middle rows reach within 0.5 cm across the full width, except near the base at y = 0. Back row
+corners (x = 0.27, y = +/-0.57) end ~5 cm short. At the default base (-0.46) the back corners end 16 to 20 cm
+short.
+
+### Scripted baseline (20x20 pad, base -0.44, weld grasp, 8 seeds: 1 to 8)
+| Metric | Mean | Range |
+|---|---|---|
+| Dirt removed | 95.6% | 88% to 99% |
+| Coverage | 91.8% | 91.1% to 92.4% |
+| Force in range (2 to 30 N, in contact) | 95.6% | 94.9% to 98.3% |
+| Peak force | ~70 N | 47 to 99 N (touchdown and row turns) |
+| Time per desk | ~40 s | 39 to 41 s |
+
+### Speed (2 vCPU, no GPU)
+- Scripted episode, no rendering: ~6 to 10 s wall time for 800 steps.
+- Recording a demo with two 96x96 cameras + video encoding: ~150 s per episode. 150 demos would take ~6 h on
+  this box. On RunPod use parallel shards (section 5).
+- ACT training on CPU: ~0.7 s per step at batch 4 (52M params). Diffusion: ~3.3 s per step (278M params).
+  Train on GPU only.
+
+## 5. Parallel demo recording (recommended on RunPod)
+
+Run N shards with disjoint seeds into separate roots, then merge:
+
+```bash
+for i in 0 1 2 3; do
+  MUJOCO_GL=egl python scripts/record_demos.py --n-episodes 40 --seed0 $((1000 + i*1000)) \
+      --out data/shard$i --repo-id local/deskwipe_shard$i &
+done; wait
+lerobot-edit-dataset --help   # operation.type=merge exists in 0.7.1; check its exact flags before use
+```
+
+The `merge` operation is listed by `lerobot-edit-dataset --help` in 0.7.1 but its flags were not exercised in
+verification. Run it on two tiny shards first.
+
+## 6. Re-verification checklist (after any pin change)
+
+1. `uv pip check` passes.
+2. `make test` passes (6 tests).
+3. `python scripts/record_demos.py --n-episodes 2 --out /tmp/dw_smoke` writes `meta/`, `data/`, `videos/`.
+4. `lerobot-train ... --dataset.root=/tmp/dw_smoke --policy.type=act --steps=10` ends with "End of training".
+5. Same with `--policy.type=diffusion`.
+6. `python scripts/eval_policy.py --policy <ckpt>/pretrained_model --seeds 0 --max-steps 40 --device cpu`
+   prints a SUMMARY line.
+All six passed on 2026-12-11.

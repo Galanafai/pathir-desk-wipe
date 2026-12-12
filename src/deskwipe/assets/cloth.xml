@@ -1,0 +1,32 @@
+<mujoco model="cloth">
+  <!--
+    Folded microfiber cloth, modeled as a rigid pad plus a top "fold ridge" that the
+    parallel gripper pinches. Rigid on purpose: see docs/DESIGN.md, decision D2.
+    Pad: 20 x 20 x 1.2 cm (a standard 40 x 40 cm microfiber folded into quarters).
+    Ridge: 10 x 1.8 x 3 cm, centered on top of the pad, long axis along the pad's x.
+    Names get prefixed with "cloth_" by robosuite (e.g. geom "pad" -> "cloth_pad").
+  -->
+  <worldbody>
+    <body>
+      <body name="object">
+        <!-- wiping face: moderate friction so it slides on the desk under pressure -->
+        <geom name="pad" type="box" size="0.10 0.10 0.006" pos="0 0 0"
+              rgba="0.20 0.45 0.85 1" density="300" friction="0.3 0.005 0.0001"
+              condim="3" solref="0.01 1" solimp="0.95 0.99 0.001" group="0"/>
+        <!-- fold ridge: high friction so the fingers hold it -->
+        <geom name="ridge" type="box" size="0.05 0.009 0.015" pos="0 0 0.021"
+              rgba="0.15 0.35 0.75 1" density="300" friction="2.0 0.05 0.001"
+              condim="4" solref="0.01 1" solimp="0.95 0.99 0.001" group="0"/>
+        <!-- bottom-face corners, used to compute the wiping footprint -->
+        <site name="c1" pos=" 0.10  0.10 -0.006" size="0.002" rgba="0 0 0 0"/>
+        <site name="c2" pos="-0.10  0.10 -0.006" size="0.002" rgba="0 0 0 0"/>
+        <site name="c3" pos="-0.10 -0.10 -0.006" size="0.002" rgba="0 0 0 0"/>
+        <site name="c4" pos=" 0.10 -0.10 -0.006" size="0.002" rgba="0 0 0 0"/>
+        <site name="grasp" pos="0 0 0.030" size="0.003" rgba="0 0 0 0"/>
+      </body>
+      <site name="bottom_site" pos="0 0 -0.006" size="0.005" rgba="0 0 0 0"/>
+      <site name="top_site" pos="0 0 0.036" size="0.005" rgba="0 0 0 0"/>
+      <site name="horizontal_radius_site" pos="0.10 0.10 0" size="0.005" rgba="0 0 0 0"/>
+    </body>
+  </worldbody>
+</mujoco>

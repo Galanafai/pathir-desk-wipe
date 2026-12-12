@@ -1,0 +1,136 @@
+# Design
+
+## System overview
+
+```
+                 +-------------------------------+
+                 |  DeskWipe (robosuite env)     |
+                 |  Panda + PandaGripper (OSC)   |
+                 |  desk 0.6 x 1.2 m, top z=0.80 |
+                 |  cloth pad (rigid, 20x20 cm)  |
+                 |  dirt discs (visual only)     |
+                 |  wipe rule + metrics          |
+                 +---------------+---------------+
+                                 | obs dict / 7-D action
+             +-------------------+--------------------+
+             |                                        |
+   ScriptedWiper (expert)                   Learned policy (ACT / Diffusion)
+   waypoints + force loop                   LeRobot checkpoint
+             |                                        ^
+             v                                        |
+   record_demos.py --(lerobot_io)--> LeRobotDataset --> lerobot-train
+             |                                        |
+             +------------> eval_policy.py <----------+
+                             seeds 0-49, metrics, mp4
+                                     |
+                               compare.py -> table
+```
+
+Everything runs headless (`MUJOCO_GL=egl`). The scripted policy needs no rendering. Rendering is only turned on
+for recording demos, evaluating learned policies, and saving videos.
+
+## Decisions
+
+### D1. Custom robosuite env, not a subclass of robosuite `Wipe`
+
+robosuite's `Wipe` is close to the brief (dirt markers that disappear, force penalties), but:
+- its `__init__` asserts `gripper_types == "WipingGripper"`, so it cannot hold a cloth with a parallel gripper;
+- its "wiped" test uses 4 corner geoms on that tool;
+- its dirt is a narrow line, not spread over a desk;
+- it rebuilds 100 marker bodies on every hard reset.
+
+We copied the pattern instead: `DeskWipe(ManipulationEnv)` with a `TableArena`, a cloth object with 4
+bottom-corner sites, visual-only dirt discs whose positions are re-sampled in place at reset (`hard_reset=False`,
+fast), and the same "inside the tool footprint while pressing" rule. About 300 lines.
+
+### D2. Rigid folded cloth with a fold ridge
+
+The cloth is a rigid 20 x 20 x 1.2 cm pad (a 40 x 40 cm microfiber folded in quarters) with a 10 x 1.8 x 3 cm
+ridge on top, standing in for the folded edge a person pinches. Pad friction 0.3 (slides under pressure),
+ridge friction 2.0 (holds in the fingers).
+
+Rejected: MuJoCo flex/composite cloth. A grasped deformable needs small timesteps and careful contact tuning,
+and the brief scores wiping, not cloth dynamics. A rigid pad also makes the footprint, and therefore coverage,
+exact.
+
+### D3. Weld-on-grasp (default), friction grasp available
+
+When the gripper command is positive and **both** fingers touch the ridge, a MuJoCo `weld` equality
+constraint is activated with the current hand-to-cloth relative pose. A negative gripper command releases it.
+
+Measured (seed 1, same script, before the pad grew to 20 cm):
+
+| Grasp | Dirt removed | Force in range | Grip drift during wipe |
+|---|---|---|---|
+| Weld | 96.7% | 96.5% | 0.2 to 0.3 cm |
+| Friction only | 97.3% | 94.5% | 1.7 to 2.4 cm |
+
+Both work. The weld gives steadier force and a consistent expert, which matters for clean demos. Set
+`task_config={"weld_grasp": False}` to show the friction-only result in the write-up if wanted.
+
+Implementation notes: the weld's `eq_data` layout is `[anchor(3), relpos(3), relquat(4), torquescale]`. We set
+anchor = 0, relpos = R_hand^T (p_cloth - p_hand), relquat = q_hand^-1 * q_cloth. Verified: the cloth does not
+jump when the weld engages.
+
+### D4. Action space: OSC_POSE deltas from robosuite's BASIC composite controller
+
+7-D in [-1, 1]. Scales: 0.05 m and 0.5 rad per unit, in the robot base frame (axes equal world axes here).
+`control.pose_action()` converts a world-frame target pose into this action with a proportional rule and
+clipping. Kept stock so the learned policy and the expert share one action space, and so the controller's
+impedance keeps contact compliant.
+
+### D5. Robot base at x = -0.44
+
+A fixed Panda cannot reach every point of a 1.2 m wide desk. Measured with the full scripted baseline,
+2 seeds each, 20 x 20 cm pad:
+
+| base_x | Dirt removed | Coverage | Force in range | Peak force | Notes |
+|---|---|---|---|---|---|
+| -0.46 (robosuite default) | 92% | 86% | 65% | 190 N | back corners at full extension, pad tilts and digs in |
+| **-0.44** | **95%** | **92%** | **94%** | 81 N | chosen |
+| -0.40 | 21% | 31% | n/a | | grasp fails when the cloth spawns close to the base |
+
+Uncovered area is a thin strip at the far +y side and the front edge near the robot. M1 lists the levers to
+close the gap to 95%.
+
+### D6. Pressure: a force loop on top of OSC, using simulated pad force
+
+A fixed "press N mm below the surface" target gave 40 to 360 N spikes and pushed the cloth through the grip.
+The scripted expert instead integrates `z_cmd += 0.0004 * (pad_force - 8.0)` each step during sweeping, clipped
+to [touch - 3 cm, touch + 1 cm]. Result: median 8.2 N against an 8 N target.
+
+`pad_force` is privileged (summed contact normal force from the sim). On hardware this would be a wrist F/T
+sensor or motor current. It is also in the policy's observation (`observation.state[9]`), which is fair for the
+same reason.
+
+### D7. Learned policy outputs pose deltas, never forces
+
+The learned policy imitates the expert's 7-D action, including the z component the force loop produced. The
+pad force is in its observation, so it can learn the correction. We do not ask the network to output force or
+stiffness: that makes BC unstable and is not needed to meet the brief.
+
+### D8. Demos: scripted expert with DART noise
+
+`record_demos.py` executes `action + noise` on x and y for half of the episodes, but records the clean expert
+action. The policy then sees off-nominal states labeled with recoveries. Noise on z was removed after it caused
+160 N spikes. Episodes where the expert itself removes < 85% of dirt are dropped.
+
+### D9. Observations
+
+`observation.state` (13): eef pos (3), eef quat (4), gripper finger qpos (2), pad force (1), cloth pos (3).
+Images: `deskview` (custom top-down camera 1.25 m above the desk centre, fovy 55) and `robot0_eye_in_hand`,
+both 96 x 96. The top-down view is what lets the policy see remaining dirt. Without it, BC can only replay the
+average sweep and the comparison means little.
+
+Observed in recorded video: once the cloth is held, the wrist camera sees mostly the blue cloth. It may add
+little. If training is slow, try dropping it (remove it from `CAMERAS` in lerobot_io.py and re-record) and
+compare on 10 seeds before deciding.
+
+## What the learned policy can and cannot be expected to do
+
+The scripted sweep ignores where the dirt is. A learned policy with a camera *could* learn to skip clean areas,
+but it only imitates a dirt-blind expert, so it won't learn that unless the demos show it. Expect the scripted
+policy to win on coverage and force in the nominal setting. The interesting comparison is robustness (EVAL.md:
+shifted desk height, more dirt, different cloth start).
+If time allows, a "dirt-aware" expert variant (skip rows with no dirt) is the single change most likely to give
+the learned policy something the baseline lacks. Listed as an optional milestone.
