@@ -87,7 +87,7 @@ writes the comparison, video captions and the half page.
 | Problem | Fix |
 |---|---|
 | Preflight: torch can't see the GPU | Host driver too old for the CUDA 13.2 wheel. New pod with the CUDA 13.x filter. (Reinstalling torch for the host's CUDA from download.pytorch.org may work but is untested here.) |
-| MuJoCo rendering fails (EGL errors) in tests or recording | Untested on RunPod: the container may lack NVIDIA's EGL library. Try `apt-get install -y libegl1 libgl1`; if it still fails, `apt-get install -y libosmesa6` and run with `MUJOCO_GL=osmesa` (slower, CPU rendering). Note what worked in VERIFIED_STACK. |
+| MuJoCo rendering fails (EGL errors) in tests or recording | `apt-get install -y libegl1 libgl1` fixed this on 2026-12-14 (VERIFIED_STACK 3.19). If it still fails, `apt-get install -y libosmesa6` and run with `MUJOCO_GL=osmesa` (slower, CPU rendering). Note what worked in VERIFIED_STACK. |
 | Processes killed / evals fail with no traceback | Out of memory. Lower `MAX_JOBS` (default: min(cores, free RAM / 2.5 GB)). |
 | Fewer than ~120 demos kept | Check `results/demos/record_log.jsonl` for which rooms fail; see DESIGN D12 for the reach limits. |
 | ACT never grasps in eval | VERIFIED_STACK 3.10 (processor files) and the image flip in `lerobot_io.py`; then try `n_action_steps=10`. |

@@ -94,7 +94,7 @@ def main():
         env.close()
         print(json.dumps({k: (round(v, 3) if isinstance(v, float) else v) for k, v in m.items()}), flush=True)
     ds.finalize()
-    (out / "record_log.jsonl").write_text("\n".join(json.dumps(m) for m in log))
+    (out / "record_log.jsonl").write_text("".join(json.dumps(m) + "\n" for m in log))
     print(f"kept {kept}/{args.n_episodes} episodes -> {out}")
 
 

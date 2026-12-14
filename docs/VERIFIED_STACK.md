@@ -66,6 +66,11 @@ On the RunPod GPU container: same commands. EGL works with or without a GPU (ver
     the arm back out. Keep targets within `max_reach` (0.77 m from the base). Changing posture targets did not help.
 18. **robosuite's robot init noise uses NumPy's global RNG**, not the env seed. Same seed gave force-in-range 94%
     vs 97% on reruns. `DeskWipe` now re-seeds the global RNG from its own seed at every reset (tested).
+19. **A RunPod PyTorch pod may lack the EGL loader** (seen 2026-12-14, RTX 3090, driver 595): `import mujoco`
+    fails with "PyOpenGL found no EGL library". `apt-get install -y libegl1 libgl1` fixes it; the NVIDIA EGL
+    vendor file is already there. apt installs are lost when the pod stops.
+20. **In a container `nproc` shows the host's cores** (256 on a 32 vCPU pod), and `nproc` also obeys
+    `OMP_NUM_THREADS`. For `runpod_pipeline.sh`, set `SHARDS=16 MAX_JOBS=16 OMP_NUM_THREADS=2` explicitly.
 
 ## 4. Measured numbers
 
