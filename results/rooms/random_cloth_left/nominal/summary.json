@@ -1,0 +1,18 @@
+{
+  "dirt_removed": 0.094,
+  "coverage": 0.09719444444444444,
+  "streak_frac": 0.009541666666666667,
+  "force_in_range": 0.806045008912656,
+  "force_max": 23.25378831759369,
+  "time_s": 48.775,
+  "success": 0.0,
+  "reached_95": 0.0,
+  "t95_s": null,
+  "n": 20,
+  "policy": "scripted",
+  "rooms": "random+cloth_left",
+  "task_config": {},
+  "wipe_params": {
+    "perception": "nominal"
+  }
+}

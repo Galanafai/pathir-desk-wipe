@@ -1,0 +1,105 @@
+[02:27:20] preflight: 2 cores, 462 GB RAM free, max_jobs=16, shards=16, episodes=150, steps=40000, device=cuda
+NVIDIA GeForce RTX 3090, 595.112.13, 24576 MiB
+torch 2.15.0+cu132, built for CUDA 13.2, cuda available: True
+[02:27:23] tests
+...........                                                              [100%]
+11 passed in 16.85s
+[02:27:41] recording 16 shards x 10 episodes
+kept 10/10 episodes -> data/shard0
+kept 8/10 episodes -> data/shard1
+kept 10/10 episodes -> data/shard10
+kept 10/10 episodes -> data/shard11
+kept 9/10 episodes -> data/shard12
+kept 9/10 episodes -> data/shard13
+kept 9/10 episodes -> data/shard14
+kept 10/10 episodes -> data/shard15
+kept 8/10 episodes -> data/shard2
+kept 10/10 episodes -> data/shard3
+kept 9/10 episodes -> data/shard4
+kept 9/10 episodes -> data/shard5
+kept 9/10 episodes -> data/shard6
+kept 9/10 episodes -> data/shard7
+kept 10/10 episodes -> data/shard8
+kept 9/10 episodes -> data/shard9
+[02:31:05] merging shards
+INFO 2026-12-14 02:31:42 _dataset.py:542 Episodes: 148, Frames: 138258
+[02:31:43] training ACT (40000 steps)
+INFO 2026-12-14 03:28:21 t_train.py:1019 End of training
+[03:28:24] room evals: nominal random random+cloth_left random+desk_074 random+desk_086, seeds 0-19
+[03:34:40] comparison tables
+### nominal
+| Metric | privileged | nominal | act |
+|---|---|---|---|
+| Dirt removed | 97.7% | 92.6% | 64.8% |
+| Surface coverage | 95.6% | 90.2% | 62.1% |
+| Desk left streaked | 0.13% | 0.38% | 2.59% |
+| Time with force in range (while in contact) | 94.7% | 89.7% | 75.5% |
+| Peak contact force (N) | 77 | 73 | 100 |
+| Episodes reaching 95% clean | 80% | 80% | 45% |
+| Time to 95% clean (s, median of those) | 28.7 | 29.3 | 29.2 |
+| Episode length (s; learned policies always run 60) | 46.4 | 47.8 | 60.0 |
+| Success rate (>=95% dirt, <=1% streaked, <=60 s) | 80% | 80% | 35% |
+
+Episodes per column: 20, 20, 20. Rooms: privileged=nominal; nominal=nominal; act=nominal
+
+### random
+| Metric | privileged | nominal | act |
+|---|---|---|---|
+| Dirt removed | 95.6% | 21.3% | 59.6% |
+| Surface coverage | 94.0% | 19.3% | 56.8% |
+| Desk left streaked | 0.59% | 1.15% | 2.78% |
+| Time with force in range (while in contact) | 85.3% | 76.0% | 78.6% |
+| Peak contact force (N) | 77 | 36 | 71 |
+| Episodes reaching 95% clean | 65% | 10% | 35% |
+| Time to 95% clean (s, median of those) | 27.2 | 29.9 | 26.0 |
+| Episode length (s; learned policies always run 60) | 46.5 | 48.8 | 60.0 |
+| Success rate (>=95% dirt, <=1% streaked, <=60 s) | 60% | 10% | 25% |
+
+Episodes per column: 20, 20, 20. Rooms: privileged=random; nominal=random; act=random
+
+### random_cloth_left
+| Metric | privileged | nominal | act |
+|---|---|---|---|
+| Dirt removed | 94.1% | 9.4% | 0.6% |
+| Surface coverage | 93.4% | 9.7% | 0.5% |
+| Desk left streaked | 0.36% | 0.95% | 0.07% |
+| Time with force in range (while in contact) | 86.9% | 80.6% | 5.0% |
+| Peak contact force (N) | 74 | 23 | 2 |
+| Episodes reaching 95% clean | 60% | 0% | 0% |
+| Time to 95% clean (s, median of those) | 26.6 | n/a | n/a |
+| Episode length (s; learned policies always run 60) | 46.5 | 48.8 | 60.0 |
+| Success rate (>=95% dirt, <=1% streaked, <=60 s) | 55% | 0% | 0% |
+
+Episodes per column: 20, 20, 20. Rooms: privileged=random+cloth_left; nominal=random+cloth_left; act=random+cloth_left
+
+### random_desk_074
+| Metric | privileged | nominal | act |
+|---|---|---|---|
+| Dirt removed | 92.0% | 0.1% | 25.2% |
+| Surface coverage | 90.7% | 0.3% | 23.5% |
+| Desk left streaked | 0.14% | 0.00% | 3.48% |
+| Time with force in range (while in contact) | 77.3% | 5.0% | 53.9% |
+| Peak contact force (N) | 89 | 2 | 56 |
+| Episodes reaching 95% clean | 50% | 0% | 10% |
+| Time to 95% clean (s, median of those) | 26.3 | n/a | 35.9 |
+| Episode length (s; learned policies always run 60) | 45.6 | 47.7 | 60.0 |
+| Success rate (>=95% dirt, <=1% streaked, <=60 s) | 50% | 0% | 10% |
+
+Episodes per column: 20, 20, 20. Rooms: privileged=random+desk_074; nominal=random+desk_074; act=random+desk_074
+
+### random_desk_086
+| Metric | privileged | nominal | act |
+|---|---|---|---|
+| Dirt removed | 94.2% | 24.0% | 38.8% |
+| Surface coverage | 94.3% | 23.0% | 38.5% |
+| Desk left streaked | 0.00% | 0.44% | 1.69% |
+| Time with force in range (while in contact) | 89.7% | 26.7% | 70.7% |
+| Peak contact force (N) | 81 | 185 | 88 |
+| Episodes reaching 95% clean | 65% | 0% | 15% |
+| Time to 95% clean (s, median of those) | 25.1 | n/a | 36.6 |
+| Episode length (s; learned policies always run 60) | 42.4 | 53.2 | 60.0 |
+| Success rate (>=95% dirt, <=1% streaked, <=60 s) | 65% | 0% | 5% |
+
+Episodes per column: 20, 20, 20. Rooms: privileged=random+desk_086; nominal=random+desk_086; act=random+desk_086
+
+[03:34:40] committing results

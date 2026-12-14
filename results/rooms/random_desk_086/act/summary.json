@@ -1,0 +1,16 @@
+{
+  "dirt_removed": 0.38799999999999996,
+  "coverage": 0.38498611111111114,
+  "streak_frac": 0.016881944444444442,
+  "force_in_range": 0.7073460152767832,
+  "force_max": 87.52489823136912,
+  "time_s": 60.0,
+  "success": 0.05,
+  "reached_95": 0.15,
+  "t95_s": 36.65,
+  "n": 20,
+  "policy": "outputs/train/act_deskwipe/checkpoints/last/pretrained_model",
+  "rooms": "random+desk_086",
+  "task_config": {},
+  "wipe_params": {}
+}
