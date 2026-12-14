@@ -13,10 +13,11 @@ from pathlib import Path
 ROWS = [
     ("dirt_removed", "Dirt removed", "{:.1%}"),
     ("coverage", "Surface coverage", "{:.1%}"),
+    ("streak_frac", "Desk left streaked", "{:.2%}"),
     ("force_in_range", "Time with force in range (while in contact)", "{:.1%}"),
     ("force_max", "Peak contact force (N)", "{:.0f}"),
     ("time_s", "Time per desk (s)", "{:.1f}"),
-    ("success", "Success rate (>=95% dirt, <=60 s)", "{:.0%}"),
+    ("success", "Success rate (>=95% dirt, <=1% streaked, <=60 s)", "{:.0%}"),
 ]
 
 

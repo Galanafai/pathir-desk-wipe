@@ -207,7 +207,7 @@ range 95.6%, ~40 s (8 seeds). So coverage was bought with ~3 points of force-in-
 transients at corners and row turns (one or a few steps), plus the front-right jam, now capped by the guard.
 Streaks (D11) will show whether these matter; light contact is the streak cause, not brief high force.
 
-### D11. Streak model (spec, to build in M2)
+### D11. Streak model (built in M2, 2026-12-13)
 
 Johannis: the failure that matters is **streaks left behind**, more than dirt being dragged. Today dirt simply
 vanishes under a pressing, flat pad, so there is no way to fail cleanly. Minimal model:
@@ -230,6 +230,21 @@ vanishes under a pressing, flat pad, so there is no way to fail cleanly. Minimal
 
 This makes the force loop matter for a second reason (light contact leaves streaks) and gives clean-face turning
 (S2) a real purpose later. Keep it simple: no fluid model, no partial dirt transfer.
+
+**Implemented as specified** (`env._update_wipe`, `_update_streaks`, config keys `streaks`, `streak_contact_min`,
+`load_cap`, `trailing_width`, `streak_min_speed`, `n_streak_vis`). Pad velocity comes from the footprint centre
+between control steps; under 1 mm per step counts as not moving (no streak). Rendering spreads the 300 markers
+evenly over all streaked cells, so the picture shows where streaks are even when thousands of cells are streaked.
+
+**Measured:**
+- Nominal desks (150 discs): the cloth picks up 134 to 150 discs, under the 200 cap. Baseline `streak_frac` is
+  0.13% on seeds 0 to 19 (0 on most seeds).
+- Heavy dirt (300 discs, seed 0): load 296, **41.7% of the desk streaked**, while dirt removed is still 98.7%. The
+  dirt metric alone would call this a success. This is the case Johannis described.
+- Light-contact streaks are rare in practice. The rigid pad's contact is close to on/off: even at the 8 N target,
+  at least 10% of sweep steps have no contact and 10% are above 22 N. With a 1.5 N target the pad mostly hovers
+  (median 0 N), so it almost never sits in the 0.5 to 2 N light band. Missing contact shows up as dirt left
+  behind instead. If light-contact streaks matter for the write-up, a softer pad contact (solref/solimp) is the lever.
 
 ## What the learned policy can and cannot be expected to do
 

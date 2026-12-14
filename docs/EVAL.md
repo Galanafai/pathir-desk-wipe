@@ -9,13 +9,18 @@
 | `force_in_range` | Among steps with pad force >= 2 N, the fraction with force in [2, 30] N. |
 | `force_max` | Max pad force over the episode (N). Includes grasp and touchdown. |
 | `time_s` | Control steps / 20 Hz. The episode horizon is 60 s. |
-| `success` | `dirt_removed >= 0.95` and `time_s <= 60`. |
+| `streak_frac` | Fraction of 1 cm desk cells left streaked at the end (DESIGN D11): marked under the pad's trailing edge during light/tilted contact or when the cloth load exceeds `load_cap`, cleared by a later good pass. |
+| `cloth_load` | Dirt discs picked up by the cloth face (streaks once above `load_cap = 200`). |
+| `success` | `dirt_removed >= 0.95`, `streak_frac <= 0.01` and `time_s <= 60`. |
 
 Pad force = summed normal force of all contacts between geom `cloth_pad` and geom `table_collision`
 (`mujoco.mj_contactForce`), updated every control step.
 
-Known limitation until M2: dirt is removed instantly when swept under pressure, and nothing streaks. After M2,
-`streak_frac` (DESIGN D11) is added and success also requires `streak_frac <= 0.01`.
+Since M2, dirt removal alone is not success: a saturated cloth removes dirt and leaves streaks (heavy-dirt seed 0:
+98.7% dirt removed, 41.7% of the desk streaked).
+
+Since 2026-12-13 a seed fixes everything, including robosuite's robot start-pose noise (which used NumPy's global
+RNG and made reruns differ by up to 3 points of force-in-range). Re-running a seed gives identical metrics.
 
 ## Protocol
 

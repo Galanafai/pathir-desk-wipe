@@ -44,7 +44,7 @@ acceptance criteria. Do not add frameworks, abstractions, or features that no mi
 
 ```bash
 make install            # uv venv (Python 3.12) + editable install with pinned deps
-make test               # 6 invariant tests, ~10 s on CPU (includes one full scripted episode)
+make test               # 9 invariant tests, ~15 s on CPU (includes one full scripted episode)
 make baseline           # scripted policy on eval seeds 0-49 -> results/scripted/
 make demos              # 150 scripted demos with DART noise -> data/deskwipe/ (LeRobotDataset v3)
 make train-act          # ACT on data/deskwipe (GPU)
@@ -83,6 +83,10 @@ These were measured on 2026-12-11. Details and evidence in `docs/VERIFIED_STACK.
 - The sweep needs corner gating, `max_reach = 0.77` and a 60 N force guard (DESIGN D12). Without them the
   eef either cuts corners (lags a median 16 cm) or falls into a joint-limit trap at the far corners.
 - Fixed bodies never collide in MuJoCo, so "no contacts" proves nothing about overlap. Use `mj_geomDistance`.
+- A seed is fully reproducible only because `DeskWipe._reset_internal` re-seeds NumPy's global RNG (robosuite's
+  robot init noise uses it). Don't remove that, and don't call `np.random.seed` elsewhere.
+- Success = dirt >= 95%, streaked <= 1%, time <= 60 s. Streaks mostly come from a saturated cloth (load > 200
+  discs); light-contact streaks are rare because rigid-pad contact is close to on/off (DESIGN D11).
 - Action (BASIC composite controller, Panda): 7-D `[dx, dy, dz, dax, day, daz, grip]`, each in [-1, 1].
   Position scale 0.05 m per unit, rotation 0.5 rad per unit, deltas in the robot base frame. grip: -1 open, +1 close.
 - Gripper "down" orientation: `down_rot(yaw)`. The Panda's default start is `yaw = pi/2`.

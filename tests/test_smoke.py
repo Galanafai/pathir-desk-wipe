@@ -84,3 +84,37 @@ def test_scripted_baseline_cleans(ctrl):
     assert env.grasp_attached
     assert m["dirt_removed"] > 0.85
     assert m["time_s"] < 60
+
+
+def _drag(env, force, ys, x=0.0):
+    """Teleport the (ungrasped) cloth along y at a fixed pretend pad force and run the wipe update each step."""
+    env._pad_desk_normal_force = lambda: force
+    z = env.desk_top_z + 0.0065
+    for y in ys:
+        env.sim.data.set_joint_qpos(env.cloth.joints[0], np.array([x, y, z, 1.0, 0, 0, 0]))
+        env.sim.forward()
+        env._update_wipe()
+
+
+def test_streaks_light_contact_then_cleared(ctrl):
+    env = make(ctrl)
+    dirt_before = env.dirt_alive.copy()
+    ys = np.arange(-0.3, 0.3, 0.01)
+    _drag(env, 1.0, ys)  # light contact: streaks, no cleaning
+    assert env.streak.sum() > 20
+    assert (env.dirt_alive == dirt_before).all()
+    _drag(env, 8.0, ys[::-1])  # good pass back over the same path clears them
+    assert env.streak.sum() == 0
+
+
+def test_streaks_from_saturated_cloth(ctrl):
+    env = make(ctrl)
+    env.cloth_load = env.cfg["load_cap"] + 1
+    _drag(env, 8.0, np.arange(-0.2, 0.2, 0.01))
+    assert env.streak.sum() > 20
+
+
+def test_same_seed_is_reproducible(ctrl):
+    a, b = make(ctrl), make(ctrl)
+    assert np.allclose(a.robots[0]._joint_positions, b.robots[0]._joint_positions)
+    assert np.allclose(a.dirt_xy, b.dirt_xy)

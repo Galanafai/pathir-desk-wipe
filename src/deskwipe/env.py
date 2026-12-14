@@ -59,6 +59,15 @@ DEFAULT_TASK_CONFIG = dict(
     flat_cos_min=0.966,  # pad normal must be within ~15 deg of vertical
     force_ok_range=(2.0, 30.0),  # N, "sensible" contact force band for metrics
     grid_res=0.01,  # m, coverage grid resolution
+    # Streak model (DESIGN D11). A moving pad in contact (>= streak_contact_min) marks the cells under its trailing
+    # edge as streaked when contact is light/tilted (< wipe_force_min or not flat) or the cloth face is saturated
+    # (load > load_cap). A good pass (pressing, flat, load <= cap) clears streaks under the pad.
+    streaks=True,
+    streak_contact_min=0.5,  # N
+    load_cap=200,  # dirt discs one cloth face can hold before it streaks
+    trailing_width=0.02,  # m
+    streak_min_speed=0.001,  # m per control step (2 cm/s); slower than this counts as not moving
+    n_streak_vis=300,  # visual-only boxes used to draw streaks (rendering only; metrics use the full grid)
     # Grasp model. False = pure friction grasp. True = when the gripper is closed on the ridge, a MuJoCo weld
     # constraint locks the cloth to the hand (a "perfect grasp"); opening the gripper releases it.
     # See docs/DESIGN.md decision D3 for why and when to use each.
@@ -110,6 +119,10 @@ class DeskWipe(ManipulationEnv):
         self.desk_offset = np.array([0.0, 0.0, cfg["desk_top_z"]])
         self.use_object_obs = use_object_obs
         self._np_rng = np.random.default_rng(seed)
+        # robosuite draws the robot's initial joint noise from NumPy's *global* RNG, so the env seed alone did not
+        # make episodes reproducible (same seed gave force-in-range 94% vs 97%, measured 2026-12-13). A separate
+        # generator re-seeds the global RNG at every reset, leaving the dirt/cloth sampling stream unchanged.
+        self._init_noise_rng = np.random.default_rng([seed, 1]) if seed is not None else None
 
         # episode bookkeeping (filled in _reset_internal)
         self.dirt_xy = None
@@ -190,6 +203,22 @@ class DeskWipe(ManipulationEnv):
                 )
             )
 
+        # Streak markers: a fixed pool of thin visual boxes, moved onto streaked cells (hidden when unused).
+        r = self.cfg["grid_res"]
+        for i in range(self.cfg["n_streak_vis"]):
+            arena.worldbody.append(
+                new_geom(
+                    name=f"streak{i}",
+                    type="box",
+                    size=[0.75 * r, 0.75 * r, 0.0002],
+                    pos=[0, 0, self.desk_offset[2] + 0.0003],
+                    group=1,
+                    rgba=[0.40, 0.40, 0.46, 0.0],
+                    contype=0,
+                    conaffinity=0,
+                )
+            )
+
         self.cloth = MujocoXMLObject(
             os.path.join(ASSET_DIR, "cloth.xml"),
             name="cloth",
@@ -229,6 +258,7 @@ class DeskWipe(ManipulationEnv):
         self.corner_site_ids = [m.site_name2id(f"cloth_c{i}") for i in range(1, 5)]
         self.grasp_site_id = m.site_name2id("cloth_grasp")
         self.dirt_geom_ids = np.array([m.geom_name2id(f"dirt{i}") for i in range(self.cfg["n_dirt"])])
+        self.streak_geom_ids = np.array([m.geom_name2id(f"streak{i}") for i in range(self.cfg["n_streak_vis"])])
         g = self.robots[0].gripper["right"]
         self.hand_body_id = m.body_name2id(g.root_body)
         self.finger_geom_ids = {
@@ -273,6 +303,8 @@ class DeskWipe(ManipulationEnv):
 
     # ------------------------------------------------------------------ reset
     def _reset_internal(self):
+        if getattr(self, "_init_noise_rng", None) is not None:
+            np.random.seed(int(self._init_noise_rng.integers(0, 2**31 - 1)))
         super()._reset_internal()
         rng = self._np_rng
         hx, hy = self.desk_size[0] / 2, self.desk_size[1] / 2
@@ -301,6 +333,10 @@ class DeskWipe(ManipulationEnv):
         X, Y = np.meshgrid(gx, gy, indexing="ij")
         self.grid_xy = np.column_stack([X.ravel(), Y.ravel()])
         self.grid_hit = np.zeros(len(self.grid_xy), dtype=bool)
+        self.streak = np.zeros(len(self.grid_xy), dtype=bool)
+        self.cloth_load = 0
+        self._prev_pad_xy = None
+        self._streak_vis_dirty = True
 
         # cloth pose
         cx = rng.uniform(*self.cfg["cloth_x_range"])
@@ -313,6 +349,7 @@ class DeskWipe(ManipulationEnv):
 
         self.pad_force = 0.0
         self.force_log = []
+        self._refresh_streak_vis()
         self.grasp_attached = False
         if self.cfg["weld_grasp"]:
             self.sim.data._data.eq_active[self.weld_id] = 0
@@ -351,14 +388,63 @@ class DeskWipe(ManipulationEnv):
         self.pad_force = self._pad_desk_normal_force()
         self.force_log.append(self.pad_force)
         quad, flat_cos = self._pad_footprint()
-        if self.pad_force < self.cfg["wipe_force_min"] or flat_cos < self.cfg["flat_cos_min"]:
-            return 0
-        self.grid_hit |= self._in_quad(self.grid_xy, quad)
-        newly = self.dirt_alive & self._in_quad(self.dirt_xy, quad)
-        if newly.any():
-            self.dirt_alive[newly] = False
-            self.sim.model.geom_rgba[self.dirt_geom_ids[newly], 3] = 0.0
-        return int(newly.sum())
+        centre = quad.mean(axis=0)
+        prev, self._prev_pad_xy = self._prev_pad_xy, centre
+        good = self.pad_force >= self.cfg["wipe_force_min"] and flat_cos >= self.cfg["flat_cos_min"]
+        n_new = 0
+        under = None
+        if good:
+            under = self._in_quad(self.grid_xy, quad)
+            self.grid_hit |= under
+            newly = self.dirt_alive & self._in_quad(self.dirt_xy, quad)
+            if newly.any():
+                self.dirt_alive[newly] = False
+                self.sim.model.geom_rgba[self.dirt_geom_ids[newly], 3] = 0.0
+                n_new = int(newly.sum())
+                self.cloth_load += n_new
+        if self.cfg["streaks"] and self.pad_force >= self.cfg["streak_contact_min"]:
+            self._update_streaks(quad, centre, prev, good, under)
+        return n_new
+
+    def _update_streaks(self, quad, centre, prev, good, under):
+        """DESIGN D11. Called only while the pad touches the desk."""
+        saturated = self.cloth_load > self.cfg["load_cap"]
+        if good and not saturated:
+            if under.any() and self.streak[under].any():
+                self.streak[under] = False
+                self._streak_vis_dirty = True
+            return
+        if prev is None:
+            return
+        v = centre - prev
+        speed = float(np.linalg.norm(v))
+        if speed < self.cfg["streak_min_speed"]:
+            return
+        u = v / speed
+        if under is None:
+            under = self._in_quad(self.grid_xy, quad)
+        s_cells = (self.grid_xy - centre) @ u
+        s_edge = float(np.min((quad - centre) @ u))  # trailing edge position along the motion direction
+        trailing = under & (s_cells <= s_edge + self.cfg["trailing_width"])
+        if trailing.any() and not self.streak[trailing].all():
+            self.streak |= trailing
+            self._streak_vis_dirty = True
+
+    def _refresh_streak_vis(self):
+        """Move the visual pool onto streaked cells, spread evenly over all of them when there are more streaked
+        cells than markers (so the picture shows where streaks are, not just the first few hundred); hide the rest."""
+        ids = self.streak_geom_ids
+        cells = np.flatnonzero(self.streak)
+        if len(cells) > len(ids):
+            cells = cells[np.linspace(0, len(cells) - 1, len(ids)).astype(int)]
+        k = len(cells)
+        if k:
+            self.sim.model.geom_pos[ids[:k], 0] = self.grid_xy[cells, 0]
+            self.sim.model.geom_pos[ids[:k], 1] = self.grid_xy[cells, 1]
+            self.sim.model.geom_pos[ids[:k], 2] = self.desk_offset[2] + 0.0003
+            self.sim.model.geom_rgba[ids[:k], 3] = 0.85
+        self.sim.model.geom_rgba[ids[k:], 3] = 0.0
+        self._streak_vis_dirty = False
 
     def _fingers_on_ridge(self) -> int:
         """Number of distinct finger geoms (of the 2 fingers) touching the cloth ridge."""
@@ -403,6 +489,8 @@ class DeskWipe(ManipulationEnv):
 
     def _post_action(self, action):
         self._n_wiped_this_step = self._update_wipe()
+        if self._streak_vis_dirty:
+            self._refresh_streak_vis()
         return super()._post_action(action)
 
     # ---------------------------------------------------------- reward/metrics
@@ -420,6 +508,8 @@ class DeskWipe(ManipulationEnv):
             force_in_range=float(ok.mean()) if in_contact.any() else 0.0,
             force_max=float(f.max()),
             time_s=len(self.force_log) / self.control_freq,
+            streak_frac=float(self.streak.mean()),
+            cloth_load=int(self.cloth_load),
         )
 
     def _check_success(self):

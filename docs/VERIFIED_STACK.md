@@ -64,6 +64,8 @@ On the RunPod GPU container: same commands. EGL works with or without a GPU (ver
     must gate on tracking error at corners, or it silently cuts them (DESIGN D12).
 17. **Panda joint-limit trap at the far corners**: once q2 hits +1.76 with the elbow straight, OSC cannot pull
     the arm back out. Keep targets within `max_reach` (0.77 m from the base). Changing posture targets did not help.
+18. **robosuite's robot init noise uses NumPy's global RNG**, not the env seed. Same seed gave force-in-range 94%
+    vs 97% on reruns. `DeskWipe` now re-seeds the global RNG from its own seed at every reset (tested).
 
 ## 4. Measured numbers
 
@@ -75,15 +77,19 @@ Front and middle rows reach within 0.5 cm across the full width, except near the
 corners (x = 0.27, y = +/-0.57) end ~5 cm short. At the default base (-0.46) the back corners end 16 to 20 cm
 short.
 
-### Scripted baseline (20x20 pad, base -0.44, weld grasp, after M1, seeds 0 to 19)
-| Metric | Mean | Worst |
-|---|---|---|
-| Dirt removed | 97.3% | 86.7% |
-| Coverage | 95.4% | 94.7% |
-| Force in range (2 to 30 N, in contact) | 92.7% | 88.1% |
-| Peak force | ~86 N | (median of per-episode peaks 85 N; transients at corners) |
-| Time per desk | 46.5 s | 48.8 s |
-| Success (>= 95% dirt, <= 60 s) | 16/20 | |
+### Scripted baseline (20x20 pad, base -0.44, weld grasp, after M1 and M2, seeds 0 to 19, reproducible)
+| Metric | Mean |
+|---|---|
+| Dirt removed | 97.7% |
+| Coverage | 95.6% |
+| Desk left streaked | 0.13% |
+| Force in range (2 to 30 N, in contact) | 94.7% |
+| Peak force | ~77 N (mean of per-episode peaks; transients at corners) |
+| Time per desk | 46.4 s |
+| Success (>= 95% dirt, <= 1% streaked, <= 60 s) | 16/20 |
+
+The M1 numbers in DESIGN D12 (92.7% force in range etc.) were measured before seeding was fixed; they are one
+noisy sample of the same setup.
 
 Before M1 (8 seeds, 1 to 8): dirt 95.6%, coverage 91.8%, force in range 95.6%, ~40 s.
 

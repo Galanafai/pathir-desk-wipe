@@ -35,23 +35,23 @@ stiffness (kp) in z only; ramp the force loop after each corner.
 
 ---
 
-## M2. Streak model. **NEXT** (1 to 2 h)
+## M2. Streak model. **DONE (2026-12-13)**
 
-Build DESIGN D11 exactly (load, two streak sources, trailing edge, clearing rule, `streak_frac`, visual pool).
+Built DESIGN D11 as specified, plus `streak_frac` in metrics, the success rule and compare.py, and three tests
+(light drag streaks and leaves dirt; good pass clears; saturated cloth streaks). Measured:
+- Baseline seeds 0 to 19: 0.13% streaked. Cloth load 134 to 150 discs, under the 200 cap.
+- Heavy dirt (300 discs): 41.7% streaked with 98.7% dirt removed. Video: `eval_policy.py --task-config
+  '{"n_dirt": 300}' --video 1`.
+- Light-contact streaks are rare: rigid-pad contact is close to on/off (D11). Softer contact would be the lever.
 
-1. Add the state and rules to `env.py`, plus `streak_frac` in `metrics()` and the `success` rule in
-   `scripts/eval_policy.py` (`streak_frac <= 0.01`) and `scripts/compare.py`.
-2. Tests (fast, no full episode): drag the held pad across the desk at ~1 N and check streaks appear and dirt
-   stays; repeat the pass at ~8 N and check they clear; set `load_cap` tiny and check a good pass now streaks.
-3. Run the scripted baseline on seeds 0 to 9 and record `streak_frac`. If the baseline itself streaks badly,
-   the likely causes are touchdown and row turns (force dips). Fix those in the script, not by loosening D11.
-4. One video showing streaks appearing (e.g. a deliberately light pass) for the write-up.
+Also fixed: same seed now gives identical results (robosuite init noise used the global RNG; VERIFIED_STACK 18).
+`eval_policy.py --wipe-params '{...}'` overrides the scripted policy's WipeParams.
 
-**Acceptance:** tests pass; baseline `streak_frac` reported on 10 seeds in the results log; D11 parameters noted.
+Follow-on that now has a purpose: **S2 (turn to a clean face)** would fix the heavy-dirt case.
 
 ---
 
-## M3. Generalization setup (DESIGN D10). TODO (1 h)
+## M3. Generalization setup (DESIGN D10). **NEXT** (1 h)
 
 1. `WipeParams.perception`: `"privileged"` (current behavior) or `"nominal"` (cloth at the centre of the default
    spawn region, yaw 0, desk top 0.80). Only `ScriptedWiper.reset()` changes. Force loop stays in both.
@@ -128,3 +128,5 @@ metrics captions. Write-up from `docs/WRITEUP_TEMPLATE.md`.
 | 2026-12-11 | 29c56f2 | M0 | scripted (privileged) | 1-8 | 95.6% | 91.8% | 95.6% | 47-99 N | ~40 s | base -0.44, 20x20 pad, weld |
 | 2026-12-13 | 241527b | M3 prep | scripted (privileged) | 3 | 89-91% | 89-92% | 75% at z 0.74/0.77, 94-97% at 0.80-0.86 | 59-100 N | 37-40 s | desk top height sweep 0.74 to 0.86, all grasped |
 | 2026-12-13 | e77f1a7 | M1 | scripted (privileged) | 0-19 | 97.3% | 95.4% | 92.7% | median 85 N | 46.5 s | corner gating, max_reach 0.77, force guard 60 N; success 16/20 |
+| 2026-12-13 | (M2 commit) | M2 | scripted (privileged) | 0-19 | 97.7% | 95.6% | 94.7% | ~77 N | 46.4 s | reproducible seeds; streaked 0.13%; success 16/20 |
+| 2026-12-13 | (M2 commit) | M2 | scripted, heavy dirt 300 | 0 | 98.7% | 95.3% | 89.2% | 88 N | 47.0 s | streaked 41.7%, cloth load 296 > cap 200 |

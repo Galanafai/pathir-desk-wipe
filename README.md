@@ -12,10 +12,11 @@ for). Learned policies not trained yet. See `docs/MILESTONES.md`.
 
 | Scripted baseline (seeds 0 to 19) | |
 |---|---|
-| Dirt removed | 97.3% |
-| Surface coverage | 95.4% (target 95%) |
-| Time with force in 2 to 30 N | 92.7% (target 95%, open) |
-| Time per desk | 46.5 s (limit 60 s) |
+| Dirt removed | 97.7% |
+| Surface coverage | 95.6% (target 95%) |
+| Desk left streaked | 0.13% (41.7% on a heavy-dirt desk: the cloth saturates) |
+| Time with force in 2 to 30 N | 94.7% (target 95%) |
+| Time per desk | 46.4 s (limit 60 s) |
 
 ## Quick start
 
