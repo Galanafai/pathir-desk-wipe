@@ -44,13 +44,15 @@ acceptance criteria. Do not add frameworks, abstractions, or features that no mi
 
 ```bash
 make install            # uv venv (Python 3.12) + editable install with pinned deps
-make test               # 9 invariant tests, ~15 s on CPU (includes one full scripted episode)
+make test               # 11 invariant tests, ~20 s on CPU (includes one full scripted episode)
 make baseline           # scripted policy on eval seeds 0-49 -> results/scripted/
 make demos              # 150 scripted demos with DART noise -> data/deskwipe/ (LeRobotDataset v3)
 make train-act          # ACT on data/deskwipe (GPU)
 make train-dp           # Diffusion Policy on data/deskwipe (GPU)
 make eval-act eval-dp   # closed-loop eval of the last checkpoints on seeds 0-49
 make compare            # markdown comparison table -> results/comparison.md
+make eval-rooms         # Johannis's comparison: privileged/nominal script + ACT in every room setting (DESIGN D10)
+make compare-rooms      # one table per room setting -> results/comparison_rooms.md
 ```
 
 Override with variables, e.g. `make demos EPISODES=20`, `make eval-act SEEDS=0-9 DEVICE=cpu`.
@@ -65,6 +67,7 @@ src/deskwipe/
   control.py      world-frame pose targets -> OSC_POSE delta actions; down_rot() orientation helper
   scripted.py     ScriptedWiper: waypoint state machine + force loop (the baseline and the demo expert)
   lerobot_io.py   features(), env_kwargs(), obs_to_frame(): the dataset/runtime contract
+  rooms.py        room sampler: nominal, random (demo distribution), random+<ood> variants
   assets/cloth.xml  rigid folded-cloth pad (20x20 cm) with a fold ridge the fingers pinch
 scripts/
   record_demos.py demos -> LeRobotDataset, with DART noise (noise executed, clean action recorded)
@@ -101,8 +104,10 @@ These were measured on 2026-12-11. Details and evidence in `docs/VERIFIED_STACK.
   the gripper command is positive. It releases on a negative command. See DESIGN D3.
 - `observation.state` is 10-D with **no cloth pose and no desk height**, and the `deskview` camera is fixed in
   the world at z = 2.05. Both on purpose (DESIGN D10). Never add ground truth back into policy inputs.
-- The scripted policy reads ground truth (cloth pose, desk height). That makes it an upper bound, not a fair
-  competitor. Compare learned policies against the `nominal` script mode as well (DESIGN D10, M3).
+- The scripted policy has two modes (`WipeParams.perception`). `privileged` reads the true cloth pose and desk
+  height (upper bound). `nominal` assumes the default room (a script written for one room). Learned policies are
+  compared against both, over the rooms in `rooms.py` (DESIGN D10, EVAL.md).
+- The reach limit shrinks on desks lower than 0.80 m and never grows above 0.77 (DESIGN D12).
 
 ## Decisions from Johannis (2026-12-13, full text in docs/BRIEF.md)
 

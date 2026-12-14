@@ -30,6 +30,11 @@ from robosuite.utils.transform_utils import convert_quat
 
 ASSET_DIR = os.path.join(os.path.dirname(__file__), "assets")
 
+# Cloth geometry constants (from assets/cloth.xml): body centre rests 6.5 mm above the desk top; the grasp site is
+# 30 mm above the body centre. Structural facts about the cloth, not room information.
+CLOTH_REST_DZ = 0.0065
+CLOTH_GRASP_DZ = 0.030
+
 DESKVIEW_Z = 2.05  # world height of the top-down camera (nominal desk top 0.80 + 1.25 m)
 
 DEFAULT_TASK_CONFIG = dict(
@@ -342,7 +347,7 @@ class DeskWipe(ManipulationEnv):
         cx = rng.uniform(*self.cfg["cloth_x_range"])
         cy = rng.uniform(*self.cfg["cloth_y_range"])
         yaw = rng.uniform(*self.cfg["cloth_yaw_range"])
-        z = self.desk_offset[2] + 0.0065
+        z = self.desk_offset[2] + CLOTH_REST_DZ
         quat_wxyz = np.array([np.cos(yaw / 2), 0, 0, np.sin(yaw / 2)])
         self.sim.data.set_joint_qpos(self.cloth.joints[0], np.concatenate([[cx, cy, z], quat_wxyz]))
         self.sim.forward()
@@ -520,9 +525,12 @@ class DeskWipe(ManipulationEnv):
     def desk_top_z(self) -> float:
         return float(self.desk_offset[2])
 
-    def robot_base_xy(self) -> np.ndarray:
+    def robot_base_pos(self) -> np.ndarray:
         rid = self.sim.model.body_name2id(self.robots[0].robot_model.root_body)
-        return np.array(self.sim.data.body_xpos[rid][:2])
+        return np.array(self.sim.data.body_xpos[rid])
+
+    def robot_base_xy(self) -> np.ndarray:
+        return self.robot_base_pos()[:2]
 
     def eef_pos(self) -> np.ndarray:
         return np.array(self.sim.data.site_xpos[self.robots[0].eef_site_id["right"]])

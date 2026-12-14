@@ -37,13 +37,20 @@ The comparison that matters is rooms the script was not written for. Policies co
 **privileged script** (knows the true cloth pose and desk height, an upper bound), **nominal script** (written for
 the default room only), **ACT** (cameras plus force, no ground truth), Diffusion if trained.
 
-| Setting | How | Seeds | What it tests |
+| Setting | `--rooms` | Seeds | What it tests |
 |---|---|---|---|
-| Nominal room | default `task_config` | 0 to 49 | Sanity. Expect privileged script to win |
-| Randomized room (in distribution) | same room ranges as the demos (MILESTONES M3) | 0 to 49 | New rooms of the kind seen in training |
-| Cloth far away (out of distribution) | cloth spawn outside the demo range, e.g. robot's left side `y in [0.30, 0.40]` | 0 to 19 | Finding the cloth somewhere new |
-| Desk low / high (out of distribution) | `desk_top_z` 0.74 and 0.86 (demos use 0.77 to 0.83) | 0 to 19 each | Height beyond what was seen |
-| Heavy dirt (after M2) | `{"n_dirt": 300}` | 0 to 19 | Exceeds cloth load cap, so streaks if the face isn't turned |
+| Nominal room | `nominal` | 0 to 49 | Sanity. Expect both scripts to do well |
+| Random rooms (in distribution) | `random` | 0 to 49 | Cloth x [-0.20, -0.02], y [-0.45, -0.20], yaw +/-0.3; desk top 0.77 to 0.83 m (same as demos) |
+| Cloth on the robot's left (OOD) | `random+cloth_left` | 0 to 19 | Cloth y in [0.30, 0.40]: a side the demos never show |
+| Desk low / high (OOD) | `random+desk_074`, `random+desk_086` | 0 to 19 each | Height beyond the 0.77 to 0.83 demo range |
+| Heavy dirt | `random+heavy_dirt` | 0 to 19 | 300 discs: exceeds the cloth load cap, so streaks unless the face is turned |
+
+Policies per setting: `--wipe-params '{"perception": "privileged"}'`, `--wipe-params '{"perception": "nominal"}'`,
+and the learned checkpoint(s). Rooms are drawn from the seed with their own RNG stream, so every policy sees the
+same room for the same seed.
+
+Fairness check (M3, seeds 0 to 9): the privileged script removes 93 to 97% of dirt in every setting above
+(heavy dirt not yet run with random rooms). Results table in DESIGN D10.
 
 Rules:
 - A variant is only fair if the **privileged** script succeeds on it. Check that before running the others; if it
@@ -51,16 +58,18 @@ Rules:
 - Measured 2026-12-13: the privileged script grasps and wipes at desk heights 0.74 to 0.86, but force in range is
   ~75% at 0.74 and 0.77 versus ~96% at 0.80. Lower desks are harder for everyone; report it.
 - The top-down camera is fixed in the world (z = 2.05), so a different desk height looks different in the image.
-- The randomized-room variants need room sampling in `eval_policy.py` (same sampler as `record_demos.py`,
-  seeded by the episode seed). Part of M3.
+- Room sampling lives in `src/deskwipe/rooms.py`, shared by `record_demos.py` (default `--rooms random`) and
+  `eval_policy.py` (default `--rooms nominal`).
 
 ## Commands
 
 ```bash
 make baseline eval-act eval-dp              # nominal, seeds 0-49
-# one robustness run (repeat per variant and per policy):
-python scripts/eval_policy.py --policy scripted --seeds 0-19 \
-    --task-config '{"desk_top_z": 0.74}' --out results/scripted_desk074
+# one room setting x one policy (repeat per setting and per policy):
+python scripts/eval_policy.py --policy scripted --wipe-params '{"perception": "nominal"}' \
+    --rooms random+desk_074 --seeds 0-19 --out results/nominal_desk074
+python scripts/eval_policy.py --policy outputs/train/act_deskwipe/checkpoints/last/pretrained_model \
+    --rooms random+desk_074 --seeds 0-19 --out results/act_desk074
 python scripts/compare.py results/scripted results/act results/diffusion
 ```
 

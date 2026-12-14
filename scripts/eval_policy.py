@@ -30,6 +30,7 @@ from robosuite.controllers import load_composite_controller_config  # noqa: E402
 
 from deskwipe.env import DeskWipe  # noqa: E402
 from deskwipe.lerobot_io import CAMERAS, TASK, env_kwargs, obs_to_frame  # noqa: E402
+from deskwipe.rooms import room  # noqa: E402
 from deskwipe.scripted import ScriptedWiper, WipeParams  # noqa: E402
 
 SUCCESS_DIRT = 0.95
@@ -91,6 +92,7 @@ def main():
     ap.add_argument("--task-config", default="{}", help="JSON overrides for DeskWipe task_config")
     ap.add_argument("--max-steps", type=int, default=None, help="cap steps per episode (smoke tests only)")
     ap.add_argument("--wipe-params", default="{}", help="JSON overrides for the scripted policy's WipeParams")
+    ap.add_argument("--rooms", default="nominal", help="'nominal', 'random', or 'random+<ood>' (see deskwipe/rooms.py)")
     args = ap.parse_args()
 
     out = Path(args.out)
@@ -109,7 +111,9 @@ def main():
     for k, seed in enumerate(parse_seeds(args.seeds)):
         want_video = k < args.video
         kw = env_kwargs() if (learned or want_video) else {}
-        env = DeskWipe(controller_configs=ctrl, seed=seed, task_config=task_cfg, **kw)
+        ep_cfg = room(args.rooms, seed)
+        ep_cfg.update(task_cfg)
+        env = DeskWipe(controller_configs=ctrl, seed=seed, task_config=ep_cfg, **kw)
         obs = env.reset()
         pol = agent if learned else ScriptedWiper(WipeParams(**json.loads(args.wipe_params)))
         pol.reset(env)
@@ -126,7 +130,7 @@ def main():
         m["success"] = bool(
             m["dirt_removed"] >= SUCCESS_DIRT and m["time_s"] <= SUCCESS_TIME and m["streak_frac"] <= SUCCESS_STREAK
         )
-        m.update(seed=seed, wall_s=round(time.time() - t0, 1))
+        m.update(seed=seed, wall_s=round(time.time() - t0, 1), room=ep_cfg)
         rows.append(m)
         print(json.dumps({kk: (round(v, 3) if isinstance(v, float) else v) for kk, v in m.items()}), flush=True)
         if want_video and frames:
@@ -137,7 +141,13 @@ def main():
 
     keys = ["dirt_removed", "coverage", "streak_frac", "force_in_range", "force_max", "time_s", "success"]
     summary = {kk: float(np.mean([r[kk] for r in rows])) for kk in keys}
-    summary.update(n=len(rows), policy=args.policy, task_config=task_cfg, wipe_params=json.loads(args.wipe_params))
+    summary.update(
+        n=len(rows),
+        policy=args.policy,
+        rooms=args.rooms,
+        task_config=task_cfg,
+        wipe_params=json.loads(args.wipe_params),
+    )
     (out / "episodes.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
     (out / "summary.json").write_text(json.dumps(summary, indent=2))
     print("SUMMARY", json.dumps(summary))

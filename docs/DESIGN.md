@@ -158,7 +158,7 @@ Changes:
    - `privileged`: reads the true cloth pose and desk height. An upper bound, as if perception were perfect.
    - `nominal`: assumes the cloth is at the centre of the nominal spawn region with yaw 0 and the desk top at
      0.80. It still uses the force loop (touch sensing is legitimate). This is "a script written for one room".
-   To do in M3: a `perception: str = "privileged"` field on `WipeParams`, used only in `ScriptedWiper.reset()`.
+   Built in M3: `WipeParams.perception = "privileged" | "nominal"`, used only in `ScriptedWiper.reset()`.
 3. **Demos come from the privileged script over randomized rooms** (wider cloth spawn region, desk height range),
    so the policy sees varied rooms and has to infer the room from its cameras.
 
@@ -166,7 +166,24 @@ Expected outcome: privileged script best everywhere (it cheats), nominal script 
 or the desk drops a few cm (it grasps at the wrong place or height), and the learned policy somewhere in between.
 Where the learned policy lands between those two is the result Johannis asked for.
 
-Measured 2026-12-13, privileged script, seed 3, desk top height sweep: grasp and wipe work from 0.74 to 0.86 m,
+**Measured in M3 (seeds 0 to 9, rooms from `deskwipe/rooms.py`):**
+
+| Room | Privileged: dirt / success | Nominal: dirt / success |
+|---|---|---|
+| Nominal room | 97.1% / 70% | 97.1% / 80% |
+| Random rooms (demo distribution) | 96.1% / 50% | 30.7% / 20% |
+| Cloth on the robot's left (OOD) | 96.2% / 60% | 10.9% / 0% |
+| Desk 0.74 m (OOD) | 93.3% / 50% | 0.0% / 0% |
+| Desk 0.86 m (OOD) | 93.7% / 60% | 34.2% / 0% |
+
+The nominal script works only when the room matches its assumptions; it grasps air when the cloth moves and never
+reaches a desk 6 cm lower. The privileged script stays at 93 to 97% dirt everywhere, so every variant is fair.
+Success rates are lower than dirt suggests because success needs >= 95% dirt AND <= 1% streaks on every episode.
+Force in range falls on low desks for the privileged script too (76.7% at 0.74 m), so report it.
+
+Making the privileged script hold up in random rooms needed one fix: the reach limit is desk-height aware (D12).
+
+Earlier single-seed sweep (2026-12-13, before M1), privileged script, seed 3, desk top height sweep: grasp and wipe work from 0.74 to 0.86 m,
 but force in range falls from ~96% (0.80 to 0.86) to ~75% (0.74 and 0.77). Lower desks are harder even with
 perfect knowledge.
 
@@ -202,6 +219,12 @@ Tried and rejected (each measured on 2 to 3 seeds):
 **Result (seeds 0 to 19, `make baseline SEEDS=0-19`):** coverage 95.4% (worst 94.7%), dirt 97.3% (worst 86.7%),
 force in range 92.7% (worst 88.1%), time 46.5 s (max 48.8 s), success 16/20. Before: coverage 91.8%, force in
 range 95.6%, ~40 s (8 seeds). So coverage was bought with ~3 points of force-in-range and ~6 s.
+
+**Desk-height-aware reach (M3):** `max_reach = 0.77` was measured on a 0.80 m desk. On a 0.778 m desk the arm
+trapped again (seed 3, 39% dirt). The limit now shrinks with a constant shoulder-to-hand distance:
+`r3 = hypot(0.77, shoulder_z - ref_touch_z)`, `r_h = min(0.77, sqrt(r3^2 - (shoulder_z - touch_z)^2))`, giving
+0.735 m at a 0.74 desk. Letting it grow above 0.77 on higher desks trapped (0.86 m desk: 58.6% dirt), hence the min.
+Only the privileged script knows the real desk height; the nominal script keeps 0.77.
 
 **Still open:** peak force. Median per-episode peak is 85 N, and no seed stays under 40 N. The peaks are short
 transients at corners and row turns (one or a few steps), plus the front-right jam, now capped by the guard.

@@ -27,6 +27,7 @@ from robosuite.controllers import load_composite_controller_config  # noqa: E402
 
 from deskwipe.env import DeskWipe  # noqa: E402
 from deskwipe.lerobot_io import FPS, TASK, env_kwargs, features, obs_to_frame  # noqa: E402
+from deskwipe.rooms import room  # noqa: E402
 from deskwipe.scripted import ScriptedWiper  # noqa: E402
 
 
@@ -40,6 +41,7 @@ def main():
     ap.add_argument("--noise-std", type=float, default=0.10, help="std of noise on normalized x,y actions")
     ap.add_argument("--min-dirt", type=float, default=0.85, help="drop episodes the expert itself fails")
     ap.add_argument("--images", action="store_true", help="store PNG frames instead of videos (debugging)")
+    ap.add_argument("--rooms", default="random", help="room sampler (deskwipe/rooms.py); demos use random rooms")
     args = ap.parse_args()
 
     out = Path(args.out)
@@ -59,7 +61,7 @@ def main():
     kept = 0
     for i in range(args.n_episodes):
         seed = args.seed0 + i
-        env = DeskWipe(controller_configs=ctrl, seed=seed, **env_kwargs())
+        env = DeskWipe(controller_configs=ctrl, seed=seed, task_config=room(args.rooms, seed), **env_kwargs())
         obs = env.reset()
         pol = ScriptedWiper()
         pol.reset(env)
@@ -79,7 +81,7 @@ def main():
             if done:
                 break
         m = env.metrics()
-        m.update(seed=seed, noisy=noisy, steps=steps, wall_s=round(time.time() - t0, 1))
+        m.update(seed=seed, noisy=noisy, steps=steps, wall_s=round(time.time() - t0, 1), room=room(args.rooms, seed))
         if m["dirt_removed"] >= args.min_dirt:
             ds.save_episode()
             kept += 1

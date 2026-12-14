@@ -19,6 +19,8 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .control import down_rot, pose_action
+from .env import CLOTH_GRASP_DZ, CLOTH_REST_DZ, DEFAULT_TASK_CONFIG
+from .rooms import nominal_cloth_pose
 
 
 @dataclass
@@ -42,6 +44,10 @@ class WipeParams:
     pad_half_y: float | None = None
     reach_tol: float = 0.01
     reach_max_steps: int = 80
+    # "privileged": read the true cloth pose and desk height from the sim (an upper bound, perfect perception).
+    # "nominal": assume the default room: cloth at the centre of the default spawn region with yaw 0, desk top
+    # at 0.80 m. A script written for one room (DESIGN D10). The force loop runs in both modes.
+    perception: str = "privileged"
     # Corner gating: on straight lines the target runs ahead freely, but it waits at each corner until the eef is
     # within corner_tol (xy). Without it the eef lagged a median 16 cm and cut every corner by up to 14 cm; gating
     # every point instead made the sweep too slow to finish in 60 s (measured 2026-12-13, docs/DESIGN.md D12).
@@ -51,6 +57,11 @@ class WipeParams:
     # radially. None = no limit. Reaching the far corners for real drives the Panda into a joint-limit trap
     # (shoulder at +1.76, elbow straight) that it cannot leave (measured 2026-12-13, docs/DESIGN.md D12).
     max_reach: float | None = 0.77  # 0.80 still traps; 0.74 and 0.77 both work, 0.77 covers more
+    # max_reach was measured for a 0.80 m desk. On a lower desk the trap comes at a smaller horizontal distance
+    # (seed 3 at desk 0.778 trapped with a flat 0.77), so the limit shrinks with a constant shoulder-to-hand distance:
+    # r3 = hypot(max_reach, shoulder_z - ref_touch_z), r_h = min(max_reach, sqrt(r3^2 - dz^2)). Never grows.
+    max_reach_ref_desk_z: float = 0.80
+    panda_shoulder_dz: float = 0.333  # Panda joint 2 axis height above the robot base
     # Force guard while sweeping: above this pad force, stop pushing sideways for the step and lift a little.
     # Lets a jammed arm back off instead of grinding at ~100 N (seen at the front corner on the robot's right).
     force_guard: float | None = 60.0  # 35 N fired on ordinary bumps and cut force-in-range to 89%
@@ -71,10 +82,19 @@ class ScriptedWiper:
 
     def reset(self, env):
         p = self.params
+        if p.perception == "privileged":
+            cloth_xy, cloth_yaw = env.cloth_grasp_pos()[:2], env.cloth_yaw()
+            grasp_z = env.cloth_grasp_pos()[2]
+        elif p.perception == "nominal":
+            nx, ny, cloth_yaw = nominal_cloth_pose()
+            cloth_xy = np.array([nx, ny])
+            grasp_z = DEFAULT_TASK_CONFIG["desk_top_z"] + CLOTH_REST_DZ + CLOTH_GRASP_DZ
+        else:
+            raise ValueError(f"unknown perception {p.perception!r}")
         # fingers close along tool x; ridge long axis is the cloth's local x -> grasp yaw = cloth yaw + pi/2
-        self.yaw = env.cloth_yaw() + np.pi / 2
+        self.yaw = cloth_yaw + np.pi / 2
         self.rot = down_rot(self.yaw)
-        g = env.cloth_grasp_pos() + np.array([0, 0, p.grasp_z_offset])
+        g = np.array([cloth_xy[0], cloth_xy[1], grasp_z + p.grasp_z_offset])
         # eef height when the pad just touches the desk while held: grasp target height (cloth resting on desk)
         self.touch_z = g[2]
         hx, hy = env.desk_size[0] / 2, env.desk_size[1] / 2
@@ -120,10 +140,18 @@ class ScriptedWiper:
             path.append(self._line([*a, press], [*b, press], step))
         if p.max_reach is not None:
             base = env.robot_base_xy()
+            shoulder_z = env.robot_base_pos()[2] + p.panda_shoulder_dz
+            ref_touch_z = p.max_reach_ref_desk_z + CLOTH_REST_DZ + CLOTH_GRASP_DZ + p.grasp_z_offset
+            r3 = np.hypot(p.max_reach, shoulder_z - ref_touch_z)
+            # Only ever shrink: allowing more than the measured 0.77 on a higher desk trapped again (desk 0.86:
+            # 58.6% dirt with 0.799 vs 93.7% with 0.77, measured 2026-12-13).
+            reach_h = float(np.sqrt(max(r3**2 - (shoulder_z - self.touch_z) ** 2, 0.0)))
+            reach_h = min(reach_h, p.max_reach)
+            self.reach_h = reach_h
             for piece in path:
                 d = piece[:, :2] - base
                 r = np.linalg.norm(d, axis=1, keepdims=True)
-                piece[:, :2] = base + d * np.minimum(1.0, p.max_reach / np.maximum(r, 1e-9))
+                piece[:, :2] = base + d * np.minimum(1.0, reach_h / np.maximum(r, 1e-9))
         ends = np.cumsum([len(piece) for piece in path]) - 1  # last index of each straight piece = a corner
         segs.append(Segment("track", np.vstack(path), 1.0, corners=tuple(int(i) for i in ends)))
         end = path[-1][-1]

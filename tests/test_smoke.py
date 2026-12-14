@@ -118,3 +118,20 @@ def test_same_seed_is_reproducible(ctrl):
     a, b = make(ctrl), make(ctrl)
     assert np.allclose(a.robots[0]._joint_positions, b.robots[0]._joint_positions)
     assert np.allclose(a.dirt_xy, b.dirt_xy)
+
+
+@pytest.mark.parametrize("perception,expect_grasp", [("privileged", True), ("nominal", False)])
+def test_nominal_script_misses_a_moved_cloth(ctrl, perception, expect_grasp):
+    from deskwipe.scripted import WipeParams
+
+    env = DeskWipe(
+        controller_configs=ctrl,
+        seed=0,
+        task_config={"cloth_x_range": (-0.05, -0.05), "cloth_y_range": (-0.22, -0.22)},  # ~16 cm from nominal
+    )
+    env.reset()
+    pol = ScriptedWiper(WipeParams(perception=perception))
+    pol.reset(env)
+    while pol.seg_i < 4:  # approach, descend, close, lift
+        env.step(pol.act(env))
+    assert env.grasp_attached == expect_grasp

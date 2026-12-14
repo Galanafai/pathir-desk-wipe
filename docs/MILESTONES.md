@@ -51,22 +51,19 @@ Follow-on that now has a purpose: **S2 (turn to a clean face)** would fix the he
 
 ---
 
-## M3. Generalization setup (DESIGN D10). **NEXT** (1 h)
+## M3. Generalization setup (DESIGN D10). **DONE (2026-12-13)**
 
-1. `WipeParams.perception`: `"privileged"` (current behavior) or `"nominal"` (cloth at the centre of the default
-   spawn region, yaw 0, desk top 0.80). Only `ScriptedWiper.reset()` changes. Force loop stays in both.
-2. Room randomization for demos, as a dict in `record_demos.py` sampled per episode into `task_config`:
-   cloth x in [-0.24, -0.04], y in [-0.46, -0.20], yaw in [-0.3, 0.3]; desk_top_z in [0.77, 0.83].
-   Check each range end with the privileged script on 2 seeds before recording (reach changes with base_x from M1).
-3. Eval variants in `docs/EVAL.md` (in-distribution randomized rooms, and two out-of-distribution ones).
-   Check that the privileged script still succeeds on each variant. If it can't, the variant is unfair: drop it.
-
-**Acceptance:** a measured table in the results log: privileged vs. nominal script on the nominal room and on
-each variant, seeds 0 to 9. Expected: nominal fails when the cloth moves or the desk drops; privileged doesn't.
+- `WipeParams.perception = "privileged" | "nominal"` and `src/deskwipe/rooms.py` (random rooms + OOD variants),
+  used by `record_demos.py --rooms random` (default) and `eval_policy.py --rooms ...`.
+- Fairness checked: privileged script 93 to 97% dirt in every setting; nominal script 0 to 34% outside its room.
+  Table in DESIGN D10.
+- Fix needed on the way: the reach limit shrinks on lower desks (D12), or the privileged script trapped in some
+  random rooms.
+- Test: nominal script misses a cloth moved ~16 cm; privileged grasps it.
 
 ---
 
-## M4. Record demos. TODO (30 min of work, compute varies)
+## M4. Record demos. **NEXT** (30 min of work, compute varies; GPU box recommended)
 
 1. Smoke: `make demos EPISODES=4`. Open a video under `data/deskwipe/videos/` and confirm upright images with
    cloth and dirt visible.
@@ -93,8 +90,9 @@ Diffusion Policy is optional now (owner wants few hours). Same steps with `make 
 
 ## M6. Evaluate and compare. TODO (1 h)
 
-Follow `docs/EVAL.md`. Three columns: privileged script, nominal script, ACT (plus Diffusion if trained).
-Nominal room and each variant. Save best and worst videos per policy.
+`make eval-rooms DEVICE=cuda` then `make compare-rooms` (verified on one seed 2026-12-13). Three columns per room
+setting: privileged script, nominal script, ACT. Defaults: 5 room settings, seeds 0 to 19. Follow `docs/EVAL.md`.
+Save best and worst videos per policy.
 
 **Acceptance:** `results/comparison.md` with one table per room setting, every number from a `summary.json`.
 
@@ -130,3 +128,4 @@ metrics captions. Write-up from `docs/WRITEUP_TEMPLATE.md`.
 | 2026-12-13 | e77f1a7 | M1 | scripted (privileged) | 0-19 | 97.3% | 95.4% | 92.7% | median 85 N | 46.5 s | corner gating, max_reach 0.77, force guard 60 N; success 16/20 |
 | 2026-12-13 | c7301c2 | M2 | scripted (privileged) | 0-19 | 97.7% | 95.6% | 94.7% | ~77 N | 46.4 s | reproducible seeds; streaked 0.13%; success 16/20 |
 | 2026-12-13 | c7301c2 | M2 | scripted, heavy dirt 300 | 0 | 98.7% | 95.3% | 89.2% | 88 N | 47.0 s | streaked 41.7%, cloth load 296 > cap 200 |
+| 2026-12-13 | (M3 commit) | M3 | privileged vs nominal script | 0-9 | see DESIGN D10 table | | | | | random rooms: 96.1% vs 30.7% dirt; desk 0.74: 93.3% vs 0% |
