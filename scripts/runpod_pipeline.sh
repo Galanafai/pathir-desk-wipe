@@ -90,7 +90,9 @@ if [ ! -d "$CKPT" ]; then
     --policy.pretrained_backbone_weights="$BACKBONE" --policy.chunk_size=50 --policy.n_action_steps=25 \
     --batch_size=32 --steps="$STEPS" --save_freq=$(( STEPS / 4 > 1 ? STEPS / 4 : 1 )) --log_freq=200 \
     --num_workers=4 --output_dir=outputs/train/act_deskwipe --job_name=act_deskwipe 2>&1 \
-    | grep -vE "it/s\]|step/s\]|s/step\]" > results/logs/train_act.log
+    | tr '\r' '\n' | grep -vE "it/s\]|step/s\]|s/step\]|^\s*$" > results/logs/train_act.log
+  # (lerobot prints each loss line on the same terminal line as the tqdm bar, separated by \r; splitting on \r
+  #  first keeps the loss lines. The 2026-12-14 run lost its loss curve to the old filter.)
   grep -E "step:|End of training" results/logs/train_act.log | tail -3 | tee -a results/logs/pipeline.log
 else
   log "checkpoint exists, skipping training"

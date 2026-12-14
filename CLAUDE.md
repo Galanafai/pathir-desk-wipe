@@ -25,6 +25,7 @@ acceptance criteria. Do not add frameworks, abstractions, or features that no mi
 | `docs/EVAL.md` | Metric definitions and the comparison protocol |
 | `docs/WRITEUP_TEMPLATE.md` | Final half-page structure |
 | `docs/RUNPOD.md` | Running the GPU part (demos, training, evals) on a RunPod pod with `scripts/runpod_pipeline.sh` |
+| `docs/WRITEUP.md` | The deliverable half page plus results summary (2026-12-14 run) |
 
 ## Golden rules
 
@@ -76,6 +77,7 @@ scripts/
   eval_policy.py  scripted or learned policy on fixed seeds -> episodes.jsonl, summary.json, mp4s
   compare.py      results/*/summary.json -> markdown table
   runpod_pipeline.sh  preflight -> tests -> demo shards -> merge -> ACT -> room evals -> tables -> push results
+  make_video.py   results/ -> results/final_video.mp4 (3 policies side by side, 3 rooms)
 tests/test_smoke.py  invariants that were measured (versions, axes, force readout, end-to-end baseline)
 ```
 

@@ -4,19 +4,22 @@ Wiping a hotel desk with a parallel-gripper arm, in simulation. Pathir mini proj
 
 A Panda arm picks up a folded cloth and wipes a 120 x 60 cm desk the way a housekeeper does: an overlapping
 S-sweep from back to front, steady pressure, edges and corners last. A scripted baseline generates demos, and
-ACT and Diffusion Policy (via LeRobot) are trained on them and compared with it.
+ACT (via LeRobot) is trained on them and compared with the script in rooms it was and was not written for.
 
-**Status:** stack verified end to end, scripted baseline working. Plan updated 2026-12-13 with Johannis's
-answers (robot closer to the desk, model streaks, test the learned policy on rooms the script wasn't written
-for). Learned policies not trained yet. See `docs/MILESTONES.md`.
+**Status (2026-12-14): complete.** Video: `results/final_video.mp4`. Write-up: `docs/WRITEUP.md`.
 
-| Scripted baseline (seeds 0 to 19) | |
-|---|---|
-| Dirt removed | 97.7% |
-| Surface coverage | 95.6% (target 95%) |
-| Desk left streaked | 0.13% (41.7% on a heavy-dirt desk: the cloth saturates) |
-| Time with force in 2 to 30 N | 94.7% (target 95%) |
-| Time per desk | 46.4 s (limit 60 s) |
+Dirt removed, 20 desks per row (same desks for every policy):
+
+| Room | Script, perfect knowledge | Script, one room | ACT (cameras + touch) |
+|---|---|---|---|
+| Default room | 98% | 93% | 65% |
+| New rooms like the demos | 96% | 21% | 60% |
+| Desk 6 cm higher (outside demos) | 94% | 24% | 39% |
+| Desk 6 cm lower (outside demos) | 92% | 0% | 25% |
+| Cloth on the robot's left (never in demos) | 94% | 9% | 1% |
+
+The learned policy handles new rooms far better than a one-room script, without being told where anything is,
+but it does not extrapolate and often stops partway through the sweep. Details in `docs/WRITEUP.md`.
 
 ## Quick start
 

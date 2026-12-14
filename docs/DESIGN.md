@@ -274,3 +274,8 @@ evenly over all streaked cells, so the picture shows where streaks are even when
 The scripted sweep ignores where the dirt is, and so will a policy imitating it. Nominal rooms: expect the
 privileged script to win. Shifted rooms (D10): that's where the learned policy can beat the nominal script.
 A "dirt-aware" expert (skip clean rows) remains an optional extra.
+
+**What actually happened (2026-12-14, docs/WRITEUP.md):** ACT landed about halfway between the two scripts in new
+rooms like the demos (60% dirt vs 21% and 96%), failed completely on the cloth's unseen side, and degraded outside
+the demo desk heights. Its main in-distribution failure is losing its place in the sweep, which points to giving it
+progress information or splitting the task into skills.

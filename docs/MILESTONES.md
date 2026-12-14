@@ -99,22 +99,26 @@ Diffusion Policy is optional now (owner wants few hours). Same steps with `make 
 
 ---
 
-## M6. Evaluate and compare. TODO (1 h)
+## M6. Evaluate and compare. **DONE (2026-12-14)**
 
-`make eval-rooms DEVICE=cuda` then `make compare-rooms` (verified on one seed 2026-12-13). Three columns per room
-setting: privileged script, nominal script, ACT. Defaults: 5 room settings, seeds 0 to 19. Follow `docs/EVAL.md`.
-Save best and worst videos per policy.
+Ran on the RunPod pod via `scripts/runpod_pipeline.sh` (6 min for all 300 eval episodes). Tables in
+`results/comparison_rooms.md`. Key result (dirt removed, new rooms like the demos): perfect-knowledge script 95.6%,
+one-room script 21.3%, ACT 59.6%. ACT fails on the cloth's unseen side (0.6%) and partly outside the demo desk
+heights (25.2% at 0.74 m, 38.8% at 0.86 m).
 
-**Acceptance:** `results/comparison.md` with one table per room setting, every number from a `summary.json`.
+Failure modes seen in the videos: on the unseen side it reaches toward the cloth but never grasps; in seen rooms it
+often stops partway through the sweep and returns near the pickup spot (rows look alike, no sense of progress).
+The loss curve was lost to a log filter bug (fixed in the pipeline afterwards).
 
 ---
 
-## M7. Video and half-page write-up. TODO (1 h)
+## M7. Video and half-page write-up. **DONE (2026-12-14)**
 
-60 to 90 s video (privileged script, nominal script failing on a shifted room, ACT on the same room), with
-metrics captions. Write-up from `docs/WRITEUP_TEMPLATE.md`.
-
-**Acceptance:** `results/final_video.mp4` and `docs/WRITEUP.md`; every number traceable to `results/`.
+- `results/final_video.mp4` (78 s): the three policies side by side on the same desk (seed 0) in three rooms, 3x
+  speed, with dirt-removed scores. Rebuild with `python scripts/make_video.py results results/final_video.mp4`
+  (the end card's numbers are typed in; update them if results change).
+- `docs/WRITEUP.md`: the half page (what was hard, what next) plus a results summary. Every number checked
+  against `results/comparison_rooms.md`.
 
 ---
 
