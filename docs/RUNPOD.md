@@ -10,21 +10,27 @@ a GPU yet, so times below are estimates.
 ## 1. Human steps (about 10 minutes)
 
 1. **Create the pod.** RTX 3090 (24 GB) with **at least 12 vCPUs** (16 is typical for that card on RunPod).
-   PyTorch template, **50 GB container disk**. In the pod picker's CUDA filter, choose **13.x**: the default torch
-   wheel is a CUDA 13.2 build and needs NVIDIA driver >= 580. On an older host torch can't see the GPU.
+   PyTorch template. Disks: **Volume disk 60 GB** (mounted at /workspace, survives stopping the pod) and container
+   disk 30 GB (wiped on every stop). In the pod picker's CUDA filter, choose **13.x**: the default torch wheel is a
+   CUDA 13.2 build and needs NVIDIA driver >= 580. On an older host torch can't see the GPU.
 2. **Open a terminal** on the pod (web terminal or SSH).
 3. **Give the pod push access to the repo.** Easiest: `apt-get install -y gh` (or see cli.github.com), then
    `gh auth login` (pick HTTPS, log in with a one-time code from your phone or laptop) and `gh auth setup-git`.
    Alternative: a fine-grained personal access token limited to `Galanafai/pathir-desk-wipe` with Contents
    read/write.
-4. **Clone and install Claude Code:**
+4. **Clone and install Claude Code** (everything project-related lives in /workspace so a stop doesn't break it;
+   uv would otherwise put its Python under /root on the container disk and the venv would break after a stop):
    ```bash
+   echo 'export UV_PYTHON_INSTALL_DIR=/workspace/.uv/python UV_CACHE_DIR=/workspace/.uv/cache' >> ~/.bashrc
+   source ~/.bashrc
    cd /workspace && git clone https://github.com/Galanafai/pathir-desk-wipe.git && cd pathir-desk-wipe
    curl -fsSL https://claude.ai/install.sh | bash      # then open a new shell; `claude --version` should work
    claude                                              # logs in on first use
    ```
 5. **Paste the prompt below** into Claude Code. Then you can leave. When it's done, stop the pod (billing is per
-   second; a stopped pod keeps its disk).
+   second). A stopped pod keeps /workspace (dataset, checkpoints, venv) but loses the container disk, so after a
+   restart re-run the `~/.bashrc` line above, `gh auth login`, and the Claude Code install. Terminating deletes
+   /workspace too.
 
 ## 2. Prompt for Claude Code on the pod
 
