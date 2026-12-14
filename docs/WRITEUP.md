@@ -1,6 +1,6 @@
 # Desk wiping with a parallel gripper (sim)
 
-Galanafai Windross, December 2026. Video: `results/final_video.mp4` (78 s; second model: `results/v2/final_video.mp4`). Numbers:
+Galanafai Windross, December 2026. Video: `results/final_video.mp4` (78 s; second model: `results/v2/final_video.mp4`; the two models side by side: `results/v2/v1_vs_v2.mp4`). Numbers:
 `results/comparison_rooms.md`, `results/v2/comparison_rooms.md`.
 
 ## What was hard, and what I'd do next (the half page)

@@ -79,6 +79,7 @@ scripts/
   compare.py      results/*/summary.json -> markdown table
   runpod_pipeline.sh  preflight -> tests -> demo shards -> merge -> ACT -> room evals -> tables -> push results
   make_video.py   results dir -> final_video.mp4 (3 policies side by side, 3 rooms; HD clips if present)
+  make_video_v1v2.py  results dir -> results/v2/v1_vs_v2.mp4 (ACT v1 vs v2, same desks, 20-desk averages on screen)
   render_hd.sh    re-run the 9 video episodes with a 540 px camera (needs the ACT checkpoint: GPU box)
   runpod_v2.sh    ACT v2 end to end -> results/v2/
 tests/test_smoke.py  invariants that were measured (versions, axes, force readout, end-to-end baseline)
@@ -114,6 +115,7 @@ These were measured on 2026-12-11. Details and evidence in `docs/VERIFIED_STACK.
 - `observation.state` is **20-D** since ACT v2 (DESIGN D13): arm state (10) + progress (10: elapsed time, pressed
   fraction overall and in 8 regions). **No cloth pose and no desk height**, and the `deskview` camera is fixed in
   the world at z = 2.05 (DESIGN D10). Never add ground truth back into policy inputs.
+- Trained checkpoints are not in git. They are in the GitHub release `models-2026-12-14` (act_v1.tar.gz, act_v2_080000.tar.gz).
 - The v1 ACT checkpoint expects the old 10-D state. To run it (e.g. `render_hd.sh` for the v1 video), check out
   commit `149d5bb` first.
 - The scripted policy has two modes (`WipeParams.perception`). `privileged` reads the true cloth pose and desk

@@ -77,6 +77,11 @@ On the RunPod GPU container: same commands. EGL works with or without a GPU (ver
 22. **ACT v2 changed the state to 20-D.** The v1 checkpoint can only be run from commit `149d5bb` (CLAUDE.md).
     `scripts/runpod_v2.sh` was smoke-tested end to end on CPU on 2026-12-14 (demos with hold-after-done, merge,
     training, validation pick, room evals with and without ensembling, v1 vs v2 tables, HD render, video).
+23. **A learned-policy episode does not reproduce across CPU and GPU.** Seed 0 on desk 0.86 gave v1 8% / v2 92% dirt
+    on the pod's GPU and 53% / 35% on CPU (2026-12-14): tiny numeric differences change the trajectory. Scripted
+    episodes are unaffected. Render video clips for learned policies on the same device as the eval, and judge
+    policies on the 20-desk averages, not single episodes. Running a checkpoint offline also needs
+    `pretrained_backbone_weights: null` in its config.json (the weights are in model.safetensors anyway).
 
 ## 4. Measured numbers
 
