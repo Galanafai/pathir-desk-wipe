@@ -66,7 +66,11 @@ Follow-on that now has a purpose: **S2 (turn to a clean face)** would fix the he
 **M4 to M6 on the GPU box: `bash scripts/runpod_pipeline.sh` runs all three (docs/RUNPOD.md).** The sections below
 say what each stage must achieve; the script implements them.
 
-## M4. Record demos. **NEXT** (30 min of work, compute varies; GPU box recommended)
+## M4. Record demos. **DONE (2026-12-14)**
+
+Outcome: 160 attempts over random rooms (16 shards x 10), 148 kept, kept episodes average 97.7% dirt removed and
+0.26% streaked. Dataset: 148 episodes, 138,258 frames (equals the sum of episode lengths). Images upright.
+3.4 min on a 31-core RunPod pod.
 
 1. Smoke: `make demos EPISODES=4`. Open a video under `data/deskwipe/videos/` and confirm upright images with
    cloth and dirt visible.
@@ -79,7 +83,11 @@ say what each stage must achieve; the script implements them.
 
 ---
 
-## M5. Train ACT. TODO (15 min of work, ~1 to 2 h GPU)
+## M5. Train ACT. **DONE (2026-12-14)**
+
+Outcome: 40k steps with the starting values below, 57 min on an RTX 3090. The 20k-step closed-loop check was not
+run; the only closed-loop eval is the final one. In the nominal room it presses the cloth to the desk in 19 of 20
+episodes (there is no grasp flag, so this is inferred from force) but reaches success in only 35%.
 
 `make train-act`. Starting values (not tuned): chunk_size 50, n_action_steps 25, batch 32, 40k steps.
 Quick closed-loop check at 20k steps on 5 seeds. If it never grasps: check processor files loaded
@@ -132,3 +140,8 @@ metrics captions. Write-up from `docs/WRITEUP_TEMPLATE.md`.
 | 2026-12-13 | c7301c2 | M2 | scripted (privileged) | 0-19 | 97.7% | 95.6% | 94.7% | ~77 N | 46.4 s | reproducible seeds; streaked 0.13%; success 16/20 |
 | 2026-12-13 | c7301c2 | M2 | scripted, heavy dirt 300 | 0 | 98.7% | 95.3% | 89.2% | 88 N | 47.0 s | streaked 41.7%, cloth load 296 > cap 200 |
 | 2026-12-13 | 8786c23 | M3 | privileged vs nominal script | 0-9 | see DESIGN D10 table | | | | | random rooms: 96.1% vs 30.7% dirt; desk 0.74: 93.3% vs 0% |
+| 2026-12-14 | 0a4138b | M5 | ACT 40k, room nominal | 0-19 | 64.8% | 62.1% | 75.5% | 100 N | t95 29.2 s | success 35% (privileged 80%, nominal script 80%) |
+| 2026-12-14 | 0a4138b | M5 | ACT 40k, room random | 0-19 | 59.6% | 56.8% | 78.6% | 71 N | t95 26.0 s | success 25% (privileged 60%, nominal script 10%) |
+| 2026-12-14 | 0a4138b | M5 | ACT 40k, room random+cloth_left | 0-19 | 0.6% | 0.5% | 5.0% | 2 N | t95 n/a | success 0% (privileged 55%, nominal script 0%) |
+| 2026-12-14 | 0a4138b | M5 | ACT 40k, room random+desk_074 | 0-19 | 25.2% | 23.5% | 53.9% | 56 N | t95 35.9 s | success 10% (privileged 50%, nominal script 0%) |
+| 2026-12-14 | 0a4138b | M5 | ACT 40k, room random+desk_086 | 0-19 | 38.8% | 38.5% | 70.7% | 88 N | t95 36.6 s | success 5% (privileged 65%, nominal script 0%) |

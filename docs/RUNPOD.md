@@ -4,8 +4,7 @@ One script does everything: `scripts/runpod_pipeline.sh` (preflight, tests, demo
 ACT training, room evals in parallel, comparison tables, commit and push of `results/`). It skips stages whose
 output exists, so after any failure you fix the cause and run it again.
 
-The whole script was smoke-tested on CPU on 2026-12-13 with tiny settings (see its header). It has **not** run on
-a GPU yet, so times below are estimates.
+The whole script ran end to end on an RTX 3090 pod on 2026-12-14; the times in section 4 are from that run.
 
 ## 1. Human steps (about 10 minutes)
 
@@ -72,15 +71,15 @@ want the trained model later, keep the pod's volume or copy `outputs/train/act_d
 Then tell Claude (in the claude.ai chat where this repo was set up) that results are pushed. It pulls the repo and
 writes the comparison, video captions and the half page.
 
-## 4. Expected time and cost (estimates, not measured on GPU)
+## 4. Time and cost (measured 2026-12-14, RTX 3090, 32 vCPU pod with about 31 usable cores)
 
-| Stage | Estimate on a 16 vCPU / RTX 3090 pod |
+| Stage | Wall time |
 |---|---|
-| Install + tests | 5 min |
-| 150 demos, 15 shards | 40 to 60 min (measured 220 s per episode on a 2-core box; per-core speed on the pod unknown) |
-| ACT, 40k steps, batch 32 | 1 to 2 h |
-| Room evals (5 settings x 20 seeds x 3 policies, parallel) | 30 to 60 min |
-| **Total** | **about 2.5 to 4 h, roughly $1.50 to $2 at $0.50/h** |
+| Install + tests | install not timed; tests under 30 s |
+| 160 demo attempts, 16 shards, plus merge | 4 min |
+| ACT, 40k steps, batch 32 | 57 min |
+| Room evals (5 settings x 20 seeds x 3 policies, parallel) | 6 min |
+| **Pipeline total** | **about 67 min** |
 
 ## 5. Knobs and troubleshooting
 
