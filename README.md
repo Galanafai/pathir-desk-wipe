@@ -10,12 +10,12 @@ ACT and Diffusion Policy (via LeRobot) are trained on them and compared with it.
 answers (robot closer to the desk, model streaks, test the learned policy on rooms the script wasn't written
 for). Learned policies not trained yet. See `docs/MILESTONES.md`.
 
-| Scripted baseline (8 seeds) | |
+| Scripted baseline (seeds 0 to 19) | |
 |---|---|
-| Dirt removed | 95.6% |
-| Surface coverage | 91.8% (target 95%, milestone M1) |
-| Time with force in 2 to 30 N | 95.6% |
-| Time per desk | ~40 s (limit 60 s) |
+| Dirt removed | 97.3% |
+| Surface coverage | 95.4% (target 95%) |
+| Time with force in 2 to 30 N | 92.7% (target 95%, open) |
+| Time per desk | 46.5 s (limit 60 s) |
 
 ## Quick start
 

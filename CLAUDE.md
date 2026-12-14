@@ -78,7 +78,11 @@ tests/test_smoke.py  invariants that were measured (versions, axes, force readou
 These were measured on 2026-12-11. Details and evidence in `docs/VERIFIED_STACK.md`.
 
 - World frame: +x away from the robot (desk back edge), +y robot's left, +z up. Desk top at z = 0.80.
-- Robot base at x = -0.44 (not robosuite's default -0.46). This is a measured trade-off, see DESIGN D5.
+- Robot base at x = -0.44 (not robosuite's default -0.46). Standing closer was tested and doesn't help
+  this arm (DESIGN D5). The stock pedestal overlaps the desk edge by 2 cm visually; that's expected.
+- The sweep needs corner gating, `max_reach = 0.77` and a 60 N force guard (DESIGN D12). Without them the
+  eef either cuts corners (lags a median 16 cm) or falls into a joint-limit trap at the far corners.
+- Fixed bodies never collide in MuJoCo, so "no contacts" proves nothing about overlap. Use `mj_geomDistance`.
 - Action (BASIC composite controller, Panda): 7-D `[dx, dy, dz, dax, day, daz, grip]`, each in [-1, 1].
   Position scale 0.05 m per unit, rotation 0.5 rad per unit, deltas in the robot base frame. grip: -1 open, +1 close.
 - Gripper "down" orientation: `down_rot(yaw)`. The Panda's default start is `yaw = pi/2`.

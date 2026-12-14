@@ -57,6 +57,13 @@ On the RunPod GPU container: same commands. EGL works with or without a GPU (ver
     0.6. Desk friction is 0.3 in the default config.
 13. **z noise in DART demos causes 160 N spikes.** Noise is on x and y only.
 14. **`checkpoints/last`** is a symlink to the newest checkpoint dir. Safe to use in commands.
+15. **MuJoCo never generates contacts between two fixed bodies** (robot mount and desk are both welded to the
+    world). So "no contacts" does not prove no overlap. Use `mujoco.mj_geomDistance` instead. The stock robosuite
+    pedestal overlaps the desk front edge by 2 cm at base_x -0.44 (found 2026-12-13; visual only).
+16. **OSC lags far behind a moving target in contact**: median 16 cm at a 0.30 m/s carrot. Path-following code
+    must gate on tracking error at corners, or it silently cuts them (DESIGN D12).
+17. **Panda joint-limit trap at the far corners**: once q2 hits +1.76 with the elbow straight, OSC cannot pull
+    the arm back out. Keep targets within `max_reach` (0.77 m from the base). Changing posture targets did not help.
 
 ## 4. Measured numbers
 
@@ -68,14 +75,17 @@ Front and middle rows reach within 0.5 cm across the full width, except near the
 corners (x = 0.27, y = +/-0.57) end ~5 cm short. At the default base (-0.46) the back corners end 16 to 20 cm
 short.
 
-### Scripted baseline (20x20 pad, base -0.44, weld grasp, 8 seeds: 1 to 8)
-| Metric | Mean | Range |
+### Scripted baseline (20x20 pad, base -0.44, weld grasp, after M1, seeds 0 to 19)
+| Metric | Mean | Worst |
 |---|---|---|
-| Dirt removed | 95.6% | 88% to 99% |
-| Coverage | 91.8% | 91.1% to 92.4% |
-| Force in range (2 to 30 N, in contact) | 95.6% | 94.9% to 98.3% |
-| Peak force | ~70 N | 47 to 99 N (touchdown and row turns) |
-| Time per desk | ~40 s | 39 to 41 s |
+| Dirt removed | 97.3% | 86.7% |
+| Coverage | 95.4% | 94.7% |
+| Force in range (2 to 30 N, in contact) | 92.7% | 88.1% |
+| Peak force | ~86 N | (median of per-episode peaks 85 N; transients at corners) |
+| Time per desk | 46.5 s | 48.8 s |
+| Success (>= 95% dirt, <= 60 s) | 16/20 | |
+
+Before M1 (8 seeds, 1 to 8): dirt 95.6%, coverage 91.8%, force in range 95.6%, ~40 s.
 
 ### Speed (2 vCPU, no GPU)
 - Scripted episode, no rendering: ~6 to 10 s wall time for 800 steps.

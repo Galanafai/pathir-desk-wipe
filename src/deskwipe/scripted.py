@@ -42,6 +42,18 @@ class WipeParams:
     pad_half_y: float | None = None
     reach_tol: float = 0.01
     reach_max_steps: int = 80
+    # Corner gating: on straight lines the target runs ahead freely, but it waits at each corner until the eef is
+    # within corner_tol (xy). Without it the eef lagged a median 16 cm and cut every corner by up to 14 cm; gating
+    # every point instead made the sweep too slow to finish in 60 s (measured 2026-12-13, docs/DESIGN.md D12).
+    corner_tol: float = 0.05  # 3 cm was too tight: in contact, friction leaves a steady ~3.5 cm offset
+    corner_max_wait: int = 20  # steps (1 s), then move on anyway
+    # Keep sweep targets within this horizontal distance (m) of the robot base. Targets beyond it are pulled in
+    # radially. None = no limit. Reaching the far corners for real drives the Panda into a joint-limit trap
+    # (shoulder at +1.76, elbow straight) that it cannot leave (measured 2026-12-13, docs/DESIGN.md D12).
+    max_reach: float | None = 0.77  # 0.80 still traps; 0.74 and 0.77 both work, 0.77 covers more
+    # Force guard while sweeping: above this pad force, stop pushing sideways for the step and lift a little.
+    # Lets a jammed arm back off instead of grinding at ~100 N (seen at the front corner on the robot's right).
+    force_guard: float | None = 60.0  # 35 N fired on ordinary bumps and cut force-in-range to 89%
 
 
 @dataclass
@@ -50,6 +62,7 @@ class Segment:
     points: np.ndarray  # (N, 3) world targets; for "wait" a single point
     gripper: float
     steps: int = 0  # for "wait"
+    corners: tuple = ()  # for "track": point indices the target may not pass until the eef has caught up
 
 
 @dataclass
@@ -105,7 +118,14 @@ class ScriptedWiper:
         corners = [[x_front, yi], [x_back, yi], [x_back, -yi], [x_front, -yi], [x_front, yi]]
         for a, b in zip(corners[:-1], corners[1:], strict=True):
             path.append(self._line([*a, press], [*b, press], step))
-        segs.append(Segment("track", np.vstack(path), 1.0))
+        if p.max_reach is not None:
+            base = env.robot_base_xy()
+            for piece in path:
+                d = piece[:, :2] - base
+                r = np.linalg.norm(d, axis=1, keepdims=True)
+                piece[:, :2] = base + d * np.minimum(1.0, p.max_reach / np.maximum(r, 1e-9))
+        ends = np.cumsum([len(piece) for piece in path]) - 1  # last index of each straight piece = a corner
+        segs.append(Segment("track", np.vstack(path), 1.0, corners=tuple(int(i) for i in ends)))
         end = path[-1][-1]
         segs.append(Segment("reach", np.array([[end[0], end[1], top]]), 1.0))
 
@@ -114,6 +134,7 @@ class ScriptedWiper:
         self.seg_i = 0
         self.pt_i = 0
         self.seg_steps = 0
+        self.corner_wait = 0
         self.done = False
 
     @staticmethod
@@ -133,6 +154,10 @@ class ScriptedWiper:
             self.z_cmd = float(np.clip(self.z_cmd, self.touch_z + p.z_lo, self.touch_z + p.z_hi))
             target[2] = self.z_cmd
         a = pose_action(env, target, self.rot, seg.gripper)
+        if seg.kind == "track" and p.force_guard is not None and env.pad_force > p.force_guard:
+            a[:2] = 0.0
+            a[2] = 0.2  # +1 cm/step upward command
+            self.z_cmd = max(self.z_cmd, float(env.eef_pos()[2]))
         self.seg_steps += 1
 
         advance = False
@@ -143,7 +168,13 @@ class ScriptedWiper:
             close = np.linalg.norm(target - env.eef_pos()) < p.reach_tol
             advance = close or self.seg_steps >= p.reach_max_steps
         elif seg.kind == "track":
-            self.pt_i += 1
+            at_corner = self.pt_i in seg.corners
+            caught_up = np.linalg.norm((target - env.eef_pos())[:2]) < p.corner_tol
+            if not at_corner or caught_up or self.corner_wait >= p.corner_max_wait:
+                self.pt_i += 1
+                self.corner_wait = 0
+            else:
+                self.corner_wait += 1
             advance = self.pt_i >= len(seg.points)
         if advance:
             self.seg_i += 1

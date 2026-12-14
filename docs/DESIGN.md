@@ -92,11 +92,20 @@ A fixed Panda cannot reach every point of a 1.2 m wide desk. Measured with the f
 
 Uncovered area is a thin strip at the far +y side and the front edge near the robot.
 
-**Update 2026-12-13 (Johannis):** the robot may stand closer to the desk; the cloth stays 20 x 20 cm. So base_x
-is a free parameter again and M1 re-runs this table closer in (-0.42 to -0.34). The -0.40 failure must be
-diagnosed from video before trusting any closer setting. Moving closer helps the back corners and hurts the
-front edge (the arm folds badly near its own base), so the answer may also need the cloth spawn and the front
-row's approach adjusted.
+**Update 2026-12-13 (Johannis):** the robot may stand closer to the desk; the cloth stays 20 x 20 cm.
+
+**M1 result: the base stays at -0.44.** Standing closer was tested and does not help this arm:
+- At -0.40 the grasp is fine. The failure is a joint-limit trap on the first back row: shoulder (q2) at +1.76,
+  elbow (q4) straight at -0.07, eef stuck ~30 cm off target for the rest of the episode. Close to its base the
+  Panda (base 11 cm above the desk) cannot get the hand low enough without exceeding q2's limit.
+- Lowering the whole robot 10 cm (`robot_base_dz = -0.10`) fixes that trap at -0.40 (97% dirt) but coverage
+  falls to 86 to 89% because the front edge near the base gets worse, peaks reach 132 to 197 N, and the same
+  lowering at -0.44 fails (33% coverage). Fragile in both directions.
+- Moving the base was the wrong lever. The coverage gap was mostly a tracking problem; see D12.
+
+Also found: robosuite's stock pedestal geometry already overlaps the desk front edge by 2 cm at -0.44 (6 cm at
+-0.40). No physical effect (fixed bodies never collide in MuJoCo), but it is visible in renders. A real robot
+standing this close would need its arm on a forward bracket. Treat the pedestal as a placeholder.
 
 ### D6. Pressure: a force loop on top of OSC, using simulated pad force
 
@@ -160,6 +169,43 @@ Where the learned policy lands between those two is the result Johannis asked fo
 Measured 2026-12-13, privileged script, seed 3, desk top height sweep: grasp and wipe work from 0.74 to 0.86 m,
 but force in range falls from ~96% (0.80 to 0.86) to ~75% (0.74 and 0.77). Lower desks are harder even with
 perfect knowledge.
+
+### D12. Sweep tracking: corner gating, reach limit, force guard (M1, 2026-12-13)
+
+Measured on the original baseline (seed 1): the eef lagged a **median 16 cm** (max 39 cm) behind the moving
+sweep target, because OSC in contact cannot follow a 0.30 m/s carrot. It cut every corner by up to 14 cm, which
+is where most of the missing coverage was. When the lag is removed and the eef really reaches the back corner
+on the robot's left (+y), it falls into the q2/q4 joint-limit trap from D5. The 92% baseline only worked
+because the lag kept it out of that corner.
+
+What fixed it (all in `WipeParams`):
+1. **Corner gating** (`corner_tol = 0.05`, `corner_max_wait = 20`): the target runs ahead freely on straight
+   lines but waits at each corner until the eef is within 5 cm, for at most 1 s.
+2. **Reach limit** (`max_reach = 0.77`): sweep targets farther than 0.77 m (horizontal) from the base are pulled
+   in radially. 0.80 still traps. 0.74 and 0.77 both work; 0.77 covers more.
+3. **Force guard** (`force_guard = 60`): above 60 N during the sweep, stop pushing sideways for that step and lift
+   1 cm. Releases jams at the front corner on the robot's right (pressing at ~100 N with the wrist near its
+   q6 limit) without firing on ordinary bumps.
+
+Tried and rejected (each measured on 2 to 3 seeds):
+| Change | Result |
+|---|---|
+| Gate every point (wait whenever lag > 4 cm) | lag 4 cm, but too slow: 40% coverage at the 60 s limit |
+| Corner gating with 3 cm tolerance | friction leaves a steady 3.5 cm offset, so it never passes: same as above |
+| Slower sweep (0.20 m/s) or corner gating without a reach limit | 70% coverage: eef now reaches the far +y corner and traps |
+| xy gain x2 while sweeping | drives the arm into the trap harder; eef ends 8 cm past the desk edge |
+| Nullspace posture = folded wiping pose, or a mid-desk wiping pose (at -0.40) | no change to the trap |
+| Hand yaw follows the arm's azimuth (pad is square) | front-right jam unchanged; force in range 89% |
+| Nullspace anchor = centre-of-desk wiping posture (at -0.44) | force in range 79% |
+| Force guard at 35 N | fires on ordinary bumps; force in range 89% |
+
+**Result (seeds 0 to 19, `make baseline SEEDS=0-19`):** coverage 95.4% (worst 94.7%), dirt 97.3% (worst 86.7%),
+force in range 92.7% (worst 88.1%), time 46.5 s (max 48.8 s), success 16/20. Before: coverage 91.8%, force in
+range 95.6%, ~40 s (8 seeds). So coverage was bought with ~3 points of force-in-range and ~6 s.
+
+**Still open:** peak force. Median per-episode peak is 85 N, and no seed stays under 40 N. The peaks are short
+transients at corners and row turns (one or a few steps), plus the front-right jam, now capped by the guard.
+Streaks (D11) will show whether these matter; light contact is the streak cause, not brief high force.
 
 ### D11. Streak model (spec, to build in M2)
 

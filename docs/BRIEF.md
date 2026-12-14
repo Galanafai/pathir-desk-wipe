@@ -64,7 +64,9 @@ of cleaning, and a parallel gripper keeps the robot cheap enough to pay back for
   The brief is about wiping quality, not grasp robustness. (DESIGN D3)
 - **Privileged force signal.** The force loop reads the simulated pad force. On hardware that is a wrist F/T
   sensor or motor current. (DESIGN D6)
-- **Desk reach.** Johannis: the robot may stand closer to the desk; the cloth stays 20 x 20 cm. (DESIGN D5, M1)
+- **Desk reach.** Johannis: the robot may stand closer to the desk; the cloth stays 20 x 20 cm. Tested: closer
+  doesn't help the Panda (joint limits), so the base stayed put and the path was fixed instead. Coverage is now
+  95.4%. (DESIGN D5, D12)
 - **No ground truth for the learned policy.** It must find the cloth from cameras and the desk from contact.
   The scripted baseline is reported twice: with perfect knowledge, and with only the nominal room layout.
   (DESIGN D10)
@@ -74,7 +76,7 @@ of cleaning, and a parallel gripper keeps the robot cheap enough to pay back for
 | When | Brief | Plan |
 |---|---|---|
 | Fri 11 Dec | Read, send questions, change what's wrong | Done. Answers received Sun 13 Dec (above) |
-| Weekend 12 to 14 Dec | Scene + scripted baseline | Baseline done. Remaining: M1 (base closer), M2 (streaks), M3 (generalization setup) |
+| Weekend 12 to 14 Dec | Scene + scripted baseline | Baseline done, M1 done (coverage 95.4%). Remaining: M2 (streaks), M3 (generalization setup) |
 | Weekend 18 to 21 Dec | Learned policy, compare | M4 to M7 |
 | After | Short video + half page | M6 |
 

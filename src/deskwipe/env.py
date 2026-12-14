@@ -42,6 +42,8 @@ DEFAULT_TASK_CONFIG = dict(
     # cloth spawns close to the base; -0.44 was best (95% dirt, 91.5% coverage, 94% force-in-range, 40 s).
     # See docs/VERIFIED_STACK.md section 4.
     robot_base_x=-0.44,
+    # Vertical offset of the whole robot (mount included) from robosuite's default. Negative = lower.
+    robot_base_dz=0.0,
     # dirt
     n_dirt=150,
     dirt_radius=0.008,
@@ -153,6 +155,7 @@ class DeskWipe(ManipulationEnv):
         xpos = list(robot_model.base_xpos_offset["table"](self.desk_size[0]))
         if self.cfg["robot_base_x"] is not None:
             xpos[0] = self.cfg["robot_base_x"]
+        xpos[2] += self.cfg["robot_base_dz"]
         robot_model.set_base_xpos(xpos)
 
         arena = TableArena(
@@ -426,6 +429,10 @@ class DeskWipe(ManipulationEnv):
     @property
     def desk_top_z(self) -> float:
         return float(self.desk_offset[2])
+
+    def robot_base_xy(self) -> np.ndarray:
+        rid = self.sim.model.body_name2id(self.robots[0].robot_model.root_body)
+        return np.array(self.sim.data.body_xpos[rid][:2])
 
     def eef_pos(self) -> np.ndarray:
         return np.array(self.sim.data.site_xpos[self.robots[0].eef_site_id["right"]])

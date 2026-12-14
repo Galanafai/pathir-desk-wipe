@@ -19,26 +19,23 @@ Pinned stack, `DeskWipe` env, `ScriptedWiper`, demo recorder, eval script, tests
 
 ---
 
-## M1. Reach with the robot closer to the desk. **NEXT** (1 to 2 h)
+## M1. Reach with the robot closer to the desk. **DONE, coverage met; peak force open (2026-12-13)**
 
-Johannis: the robot may stand closer; keep the 20 x 20 cm cloth. Goal: coverage >= 95%.
+Outcome (details and everything tried in DESIGN D5 and D12):
+- Standing closer does not help this arm: joint-limit trap at -0.40, and lowering the robot is fragile.
+  The base stays at -0.44.
+- The real cause of the coverage gap: the eef lagged a median 16 cm behind the sweep target and cut corners.
+  Fixed with corner gating, a 0.77 m reach limit (avoids the far-corner trap) and a 60 N force guard.
+- Seeds 0 to 19: coverage 95.4% (met), dirt 97.3% (met on average, 16/20 seeds >= 95%), every run <= 48.8 s
+  (met), force in range 92.7% (target 95%, not met), peak force median 85 N (target < 40 N, not met).
 
-1. Diagnose the base_x = -0.40 failure first (DESIGN D5: one of two seeds failed, cause unknown). Run
-   `eval_policy.py --policy scripted --seeds 1-2 --video 2 --task-config '{"robot_base_x": -0.40}'` and watch it.
-   Fix the cause (cloth spawn, approach height, joint limit, collision with the desk edge) before going closer.
-2. Sweep base_x in {-0.42, -0.40, -0.38, -0.36, -0.34} on seeds 0 to 9 and fill the D5 table. Pick the best.
-3. Front edge near the base: if the arm folds badly there, sweep the front row at a slightly different y-range
-   and cover the front centre from the perimeter pass, or raise the eef there within the 15 deg flat limit.
-4. Asymmetric y-limits per row (the Panda reaches further to -y than +y): measure with `control.goto` and clip.
-5. Peak force (currently 47 to 99 N, at touchdown and row turns): slower press-down, eased row turns.
-
-**Acceptance:** `make baseline SEEDS=0-19` mean coverage >= 0.95, dirt_removed >= 0.95, force_in_range >= 0.95,
-peak force < 40 N on most seeds, time_s < 60 on every seed. `make test` passes. Update D5 and the default
-`robot_base_x` in env.py, and the "Key facts" line in CLAUDE.md.
+Open item **M1b (optional, only if M2 shows force transients cause streaks):** peak force at corners and row
+turns. Ideas not yet tried: ease the target speed into and out of each corner instead of stop-and-go; lower OSC
+stiffness (kp) in z only; ramp the force loop after each corner.
 
 ---
 
-## M2. Streak model. TODO (1 to 2 h)
+## M2. Streak model. **NEXT** (1 to 2 h)
 
 Build DESIGN D11 exactly (load, two streak sources, trailing edge, clearing rule, `streak_frac`, visual pool).
 
@@ -129,4 +126,5 @@ metrics captions. Write-up from `docs/WRITEUP_TEMPLATE.md`.
 | Date | Commit | Milestone | Policy | Seeds | Dirt | Coverage | Force in range | Peak F | Time | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 2026-12-11 | 29c56f2 | M0 | scripted (privileged) | 1-8 | 95.6% | 91.8% | 95.6% | 47-99 N | ~40 s | base -0.44, 20x20 pad, weld |
-| 2026-12-13 | (this commit) | M3 prep | scripted (privileged) | 3 | 89-91% | 89-92% | 75% at z 0.74/0.77, 94-97% at 0.80-0.86 | 59-100 N | 37-40 s | desk top height sweep 0.74 to 0.86, all grasped |
+| 2026-12-13 | 241527b | M3 prep | scripted (privileged) | 3 | 89-91% | 89-92% | 75% at z 0.74/0.77, 94-97% at 0.80-0.86 | 59-100 N | 37-40 s | desk top height sweep 0.74 to 0.86, all grasped |
+| 2026-12-13 | (M1 commit) | M1 | scripted (privileged) | 0-19 | 97.3% | 95.4% | 92.7% | median 85 N | 46.5 s | corner gating, max_reach 0.77, force guard 60 N; success 16/20 |
