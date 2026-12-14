@@ -1,6 +1,14 @@
-"""Final comparison video: 3 policies side by side, same desk (seed 0), 3 room settings, 3x speed."""
+"""Final comparison video: 3 policies side by side on the same desk (seed 0), 3 room settings, 3x speed.
+
+Uses high-resolution clips from results/video_hd/ (scripts/render_hd.sh) when they exist, otherwise falls back to the
+96 px policy-camera clips from the main eval (blurry when enlarged; such panels are tagged in the video).
+Labels come from the same run as the clip, so the number shown matches what you see.
+
+    python scripts/make_video.py results results/final_video.mp4
+"""
 
 import json
+import os
 import sys
 
 import cv2
@@ -9,8 +17,11 @@ import numpy as np
 
 R = sys.argv[1]  # results dir
 OUT = sys.argv[2]
-W, H = 960, 432
-PANEL = 296
+PW, PH = 480, 360  # panel size (4:3 crop of the square top-down view: robot + desk, floor below trimmed)
+GAP = 24
+W = 3 * PW + 4 * GAP  # 1536
+TOP = 70
+H = TOP + PH + 82  # 512
 FPS = 20
 SPEED = 3
 FONT = cv2.FONT_HERSHEY_SIMPLEX
@@ -26,7 +37,7 @@ POLICIES = [
 ]
 
 
-def text(img, s, x, y, scale=0.6, color=(235, 235, 235), thick=1, center=False):
+def text(img, s, x, y, scale=0.7, color=(235, 235, 235), thick=1, center=False):
     if center:
         (tw, _), _ = cv2.getTextSize(s, FONT, scale, thick)
         x = x - tw // 2
@@ -35,61 +46,74 @@ def text(img, s, x, y, scale=0.6, color=(235, 235, 235), thick=1, center=False):
 
 def card(lines, seconds):
     f = np.full((H, W, 3), 24, np.uint8)
-    y0 = H // 2 - 22 * len(lines)
+    y0 = H // 2 - 26 * len(lines)
     for i, (s, sc) in enumerate(lines):
-        text(f, s, W // 2, y0 + i * 44, sc, center=True, thick=2 if i == 0 else 1)
+        text(f, s, W // 2, y0 + i * 52, sc, center=True, thick=2 if i == 0 else 1)
     return [f] * int(seconds * FPS)
 
 
-def frames(path):
+def clip(room, pol):
+    """Frames (cropped 4:3, resized to the panel), the episode metrics for that clip, and whether it is HD."""
+    hd_dir = f"{R}/video_hd/{room}/{pol}"
+    if os.path.exists(f"{hd_dir}/seed0_hd.mp4"):
+        path, ep_file, hd = f"{hd_dir}/seed0_hd.mp4", f"{hd_dir}/episodes.jsonl", True
+    else:
+        path, ep_file, hd = f"{R}/rooms/{room}/{pol}/seed0.mp4", f"{R}/rooms/{room}/{pol}/episodes.jsonl", False
+    ep = json.loads(open(ep_file).read().splitlines()[0])
+    assert ep["seed"] == 0, ep_file
     r = imageio.get_reader(path)
-    out = [fr[:, :96] for i, fr in enumerate(r) if i % SPEED == 0]  # left half = top-down desk camera
+    out = []
+    for i, fr in enumerate(r):
+        if i % SPEED:
+            continue
+        sq = fr if hd else fr[:, :96]  # low-res files hold [top view | wrist view]
+        sq = sq[: int(sq.shape[0] * 0.75)]  # keep robot + desk, drop the floor below the desk
+        interp = cv2.INTER_AREA if sq.shape[1] >= PW else cv2.INTER_CUBIC
+        out.append(cv2.resize(sq, (PW, PH), interpolation=interp))
     r.close()
-    return out
+    return out, ep, hd
 
 
 video = []
 video += card(
     [
-        ("Wiping a hotel desk with a parallel gripper (sim)", 0.9),
-        ("Same desk, three controllers", 0.65),
-        ("Pathir mini project, Dec 2026", 0.55),
+        ("Wiping a hotel desk with a parallel gripper (sim)", 1.3),
+        ("Same desk, three controllers", 0.9),
+        ("Pathir mini project, Dec 2026", 0.75),
     ],
     3,
 )
 for room, desc in ROOMS:
-    clips, labels = [], []
-    for pol, name in POLICIES:
-        ep = json.loads(open(f"{R}/rooms/{room}/{pol}/episodes.jsonl").read().splitlines()[0])
-        clips.append(frames(f"{R}/rooms/{room}/{pol}/seed0.mp4"))
-        labels.append((name, f"dirt removed {ep['dirt_removed'] * 100:.0f}%"))
-    video += card([(desc, 0.8), ("seed 0, played at 3x", 0.55)], 2)
-    n = max(len(c) for c in clips)
+    clips = [clip(room, pol) for pol, _ in POLICIES]
+    video += card([(desc, 1.1), ("seed 0, played at 3x", 0.75)], 2)
+    n = max(len(c[0]) for c in clips)
     for t in range(n):
         f = np.full((H, W, 3), 24, np.uint8)
-        text(f, desc, W // 2, 34, 0.7, center=True, thick=2)
-        for k, c in enumerate(clips):
-            im = c[min(t, len(c) - 1)]
-            im = cv2.resize(im, (PANEL, PANEL), interpolation=cv2.INTER_LINEAR)
-            x = 18 + k * (PANEL + 18)
-            f[56 : 56 + PANEL, x : x + PANEL] = im
-            text(f, labels[k][0], x + PANEL // 2, 56 + PANEL + 26, 0.55, center=True)
-            if t >= n - 1 or t >= len(c) - 1:
-                text(f, labels[k][1], x + PANEL // 2, 56 + PANEL + 50, 0.55, (120, 220, 140), center=True)
-        text(f, f"{t * SPEED / FPS:4.0f} s", W - 70, 34, 0.5, (160, 160, 160))
+        text(f, desc, W // 2, 46, 1.0, center=True, thick=2)
+        for k, (frames, ep, hd) in enumerate(clips):
+            x = GAP + k * (PW + GAP)
+            f[TOP : TOP + PH, x : x + PW] = frames[min(t, len(frames) - 1)]
+            text(f, POLICIES[k][1], x + PW // 2, TOP + PH + 32, 0.75, center=True)
+            if not hd:
+                text(f, "(policy camera, 96 px)", x + 8, TOP + 22, 0.5, (200, 200, 200))
+            if t >= len(frames) - 1:
+                score = f"dirt removed {ep['dirt_removed'] * 100:.0f}%"
+                text(f, score, x + PW // 2, TOP + PH + 66, 0.75, (120, 220, 140), 2, center=True)
+        text(f, f"{t * SPEED / FPS:4.0f} s", W - 96, 46, 0.7, (160, 160, 160))
         video.append(f)
     video += [video[-1]] * int(1.5 * FPS)  # hold the final scores
+
+# End card numbers are typed in from results/comparison_rooms.md (2026-12-14 run); update them with new results.
 video += card(
     [
-        ("Random new rooms, 20 desks: dirt removed", 0.75),
-        ("perfect-knowledge script 96%   one-room script 21%   ACT 60%", 0.6),
-        ("Cloth on the unseen side: ACT 1%. Desk 6 cm lower: ACT 25%, one-room script 0%", 0.55),
+        ("Random new rooms, 20 desks: dirt removed", 1.05),
+        ("perfect-knowledge script 96%    one-room script 21%    ACT 60%", 0.85),
+        ("Cloth on the unseen side: ACT 1%.   Desk 6 cm lower: ACT 25%, one-room script 0%", 0.75),
     ],
     5,
 )
-# End card numbers above are typed in from results/comparison_rooms.md (2026-12-14 run); update them with new results.
-w = imageio.get_writer(OUT, fps=FPS, codec="libx264", quality=None, ffmpeg_params=["-preset", "veryfast", "-crf", "23"])
+w = imageio.get_writer(OUT, fps=FPS, codec="libx264", quality=None, ffmpeg_params=["-preset", "veryfast", "-crf", "20"])
 for f in video:
     w.append_data(f)
 w.close()
-print("frames", len(video), "seconds", round(len(video) / FPS, 1))
+print("frames", len(video), "seconds", round(len(video) / FPS, 1), "size", f"{W}x{H}")

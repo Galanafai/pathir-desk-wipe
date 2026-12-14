@@ -92,6 +92,13 @@ def main():
     ap.add_argument("--task-config", default="{}", help="JSON overrides for DeskWipe task_config")
     ap.add_argument("--max-steps", type=int, default=None, help="cap steps per episode (smoke tests only)")
     ap.add_argument("--wipe-params", default="{}", help="JSON overrides for the scripted policy's WipeParams")
+    ap.add_argument(
+        "--video-size",
+        type=int,
+        default=0,
+        help="if > 0, videos come from a separate NxN render of the deskview camera (for presentation). The policy "
+        "still sees its normal 96 px images; extra renders don't change the episode (checked 2026-12-14)",
+    )
     ap.add_argument("--rooms", default="nominal", help="'nominal', 'random', or 'random+<ood>' (see deskwipe/rooms.py)")
     args = ap.parse_args()
 
@@ -122,7 +129,10 @@ def main():
         for _ in range(args.max_steps or env.horizon):
             a = pol.act(env, obs) if learned else pol.act(env)
             obs, _, done, _ = env.step(np.clip(a, -1, 1))
-            if want_video:
+            if want_video and args.video_size > 0:
+                s = args.video_size
+                frames.append(np.ascontiguousarray(env.sim.render(width=s, height=s, camera_name="deskview")[::-1]))
+            elif want_video:
                 frames.append(np.concatenate([obs[f"{c}_image"][::-1] for c in CAMERAS], axis=1))
             if done or (not learned and pol.done):
                 break
@@ -139,7 +149,8 @@ def main():
         if want_video and frames:
             import imageio
 
-            imageio.mimsave(out / f"seed{seed}.mp4", frames, fps=env.control_freq)
+            name = f"seed{seed}_hd.mp4" if args.video_size > 0 else f"seed{seed}.mp4"
+            imageio.mimsave(out / name, frames, fps=env.control_freq, quality=8)
         env.close()
 
     keys = ["dirt_removed", "coverage", "streak_frac", "force_in_range", "force_max", "time_s", "success"]
