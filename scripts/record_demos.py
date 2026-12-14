@@ -42,6 +42,7 @@ def main():
     ap.add_argument("--min-dirt", type=float, default=0.85, help="drop episodes the expert itself fails")
     ap.add_argument("--images", action="store_true", help="store PNG frames instead of videos (debugging)")
     ap.add_argument("--rooms", default="random", help="room sampler (deskwipe/rooms.py); demos use random rooms")
+    ap.add_argument("--max-steps", type=int, default=None, help="cap steps per episode (smoke tests only)")
     args = ap.parse_args()
 
     out = Path(args.out)
@@ -67,7 +68,7 @@ def main():
         pol.reset(env)
         noisy = rng.random() < args.noise_frac
         t0, steps = time.time(), 0
-        while not pol.done and steps < env.horizon:
+        while not pol.done and steps < (args.max_steps or env.horizon):
             a = pol.act(env)
             frame = obs_to_frame(obs)
             frame["action"] = a.astype(np.float32)

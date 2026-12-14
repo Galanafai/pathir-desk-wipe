@@ -86,7 +86,7 @@ short.
 | Force in range (2 to 30 N, in contact) | 94.7% |
 | Peak force | ~77 N (mean of per-episode peaks; transients at corners) |
 | Time per desk | 46.4 s |
-| Success (>= 95% dirt, <= 1% streaked, <= 60 s) | 16/20 |
+| Success (>= 95% dirt, <= 1% streaked, 95% reached in <= 60 s) | 16/20 |
 
 The M1 numbers in DESIGN D12 (92.7% force in range etc.) were measured before seeding was fixed; they are one
 noisy sample of the same setup.
@@ -100,20 +100,25 @@ Before M1 (8 seeds, 1 to 8): dirt 95.6%, coverage 91.8%, force in range 95.6%, ~
 - ACT training on CPU: ~0.7 s per step at batch 4 (52M params). Diffusion: ~3.3 s per step (278M params).
   Train on GPU only.
 
-## 5. Parallel demo recording (recommended on RunPod)
+## 5. Parallel demo recording and merging (verified 2026-12-13)
 
-Run N shards with disjoint seeds into separate roots, then merge:
+Run N shards with disjoint seeds into separate roots, then merge. Verified here with 2 shards x 2 short episodes:
+the merged dataset had 4 episodes and 480 frames (exactly the sum), 10-D state, both cameras, and ACT trained on it.
 
 ```bash
-for i in 0 1 2 3; do
-  MUJOCO_GL=egl python scripts/record_demos.py --n-episodes 40 --seed0 $((1000 + i*1000)) \
-      --out data/shard$i --repo-id local/deskwipe_shard$i &
+N=12; EP=13   # shards x episodes per shard ~ 150
+for i in $(seq 0 $((N-1))); do
+  MUJOCO_GL=egl python scripts/record_demos.py --n-episodes $EP --seed0 $((1000 + i*1000)) \
+      --out data/shard$i --repo-id local/deskwipe_shard$i > data/shard$i.log 2>&1 &
 done; wait
-lerobot-edit-dataset --help   # operation.type=merge exists in 0.7.1; check its exact flags before use
+IDS=$(python -c "print(','.join(f'\"local/deskwipe_shard{i}\"' for i in range($N)))")
+ROOTS=$(python -c "print(','.join(f'\"data/shard{i}\"' for i in range($N)))")
+lerobot-edit-dataset --operation.type=merge --operation.repo_ids="[$IDS]" --operation.roots="[$ROOTS]" \
+    --new_repo_id=local/deskwipe --new_root=data/deskwipe
 ```
 
-The `merge` operation is listed by `lerobot-edit-dataset --help` in 0.7.1 but its flags were not exercised in
-verification. Run it on two tiny shards first.
+`scripts/runpod_pipeline.sh` does exactly this (see docs/RUNPOD.md). Seeds 1000 + i*1000 keep shards disjoint
+from each other and from eval seeds (0 to 59) as long as EP < 1000.
 
 ## 6. Re-verification checklist (after any pin change)
 
@@ -124,4 +129,8 @@ verification. Run it on two tiny shards first.
 5. Same with `--policy.type=diffusion`.
 6. `python scripts/eval_policy.py --policy <ckpt>/pretrained_model --seeds 0 --max-steps 40 --device cpu`
    prints a SUMMARY line.
-All six passed on 2026-12-11.
+All six passed on 2026-12-11, and again on 2026-12-13 after the 10-D state change (plus: fresh clone from GitHub
+installs and passes `make test`; 2 shards merge correctly; `scripts/runpod_pipeline.sh` completes end to end on CPU
+with tiny settings).
+7. The default torch wheel is `2.15.0+cu132` (CUDA 13.2): on the GPU box, `torch.cuda.is_available()` must be True
+   (driver >= 580). The pipeline's preflight checks this and stops otherwise.

@@ -128,7 +128,10 @@ def main():
                 break
         m = env.metrics()
         m["success"] = bool(
-            m["dirt_removed"] >= SUCCESS_DIRT and m["time_s"] <= SUCCESS_TIME and m["streak_frac"] <= SUCCESS_STREAK
+            m["dirt_removed"] >= SUCCESS_DIRT
+            and m["t95_s"] is not None
+            and m["t95_s"] <= SUCCESS_TIME
+            and m["streak_frac"] <= SUCCESS_STREAK
         )
         m.update(seed=seed, wall_s=round(time.time() - t0, 1), room=ep_cfg)
         rows.append(m)
@@ -141,6 +144,9 @@ def main():
 
     keys = ["dirt_removed", "coverage", "streak_frac", "force_in_range", "force_max", "time_s", "success"]
     summary = {kk: float(np.mean([r[kk] for r in rows])) for kk in keys}
+    t95 = [r["t95_s"] for r in rows if r["t95_s"] is not None]
+    summary["reached_95"] = len(t95) / len(rows)
+    summary["t95_s"] = float(np.median(t95)) if t95 else None
     summary.update(
         n=len(rows),
         policy=args.policy,

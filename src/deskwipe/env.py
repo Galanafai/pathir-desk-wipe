@@ -340,6 +340,7 @@ class DeskWipe(ManipulationEnv):
         self.grid_hit = np.zeros(len(self.grid_xy), dtype=bool)
         self.streak = np.zeros(len(self.grid_xy), dtype=bool)
         self.cloth_load = 0
+        self.t95_steps = None  # control steps until dirt removed first reached 95%
         self._prev_pad_xy = None
         self._streak_vis_dirty = True
 
@@ -407,6 +408,8 @@ class DeskWipe(ManipulationEnv):
                 self.sim.model.geom_rgba[self.dirt_geom_ids[newly], 3] = 0.0
                 n_new = int(newly.sum())
                 self.cloth_load += n_new
+                if self.t95_steps is None and self.dirt_alive.mean() <= 0.05:
+                    self.t95_steps = len(self.force_log)
         if self.cfg["streaks"] and self.pad_force >= self.cfg["streak_contact_min"]:
             self._update_streaks(quad, centre, prev, good, under)
         return n_new
@@ -513,6 +516,9 @@ class DeskWipe(ManipulationEnv):
             force_in_range=float(ok.mean()) if in_contact.any() else 0.0,
             force_max=float(f.max()),
             time_s=len(self.force_log) / self.control_freq,
+            # Time until 95% of the dirt was gone (None if never). Fair across policies: a learned policy has no
+            # "done" and always runs the full horizon, so time_s alone is meaningless for it.
+            t95_s=None if self.t95_steps is None else self.t95_steps / self.control_freq,
             streak_frac=float(self.streak.mean()),
             cloth_load=int(self.cloth_load),
         )

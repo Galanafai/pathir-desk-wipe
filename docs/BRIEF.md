@@ -54,7 +54,8 @@ of cleaning, and a parallel gripper keeps the robot cheap enough to pay back for
 | Under 60 s per desk | `time_s`; env horizon is 1200 steps at 20 Hz = 60 s | `env.metrics()` |
 | Nothing knocked over (stretch) | Item displacement from start pose after replace | S1 |
 
-**Success per episode** (used in eval): `dirt_removed >= 0.95` and `time_s <= 60`.
+**Success per episode** (used in eval): `dirt_removed >= 0.95`, 95% reached within 60 s (`t95_s`), and
+`streak_frac <= 0.01` (added after Johannis's answers).
 
 ## Scope changes we made (and the one-line reason)
 

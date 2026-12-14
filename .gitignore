@@ -5,8 +5,8 @@ __pycache__/
 .ruff_cache/
 data/
 outputs/
-results/
 wandb/
-*.mp4
-!docs/media/*.mp4
 .env
+# results/ IS committed (small: json, md, logs, a few low-res mp4s) so runs on the GPU box can be read back.
+# Large artifacts stay out:
+results/**/*.parquet

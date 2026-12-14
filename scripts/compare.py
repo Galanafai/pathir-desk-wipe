@@ -16,7 +16,9 @@ ROWS = [
     ("streak_frac", "Desk left streaked", "{:.2%}"),
     ("force_in_range", "Time with force in range (while in contact)", "{:.1%}"),
     ("force_max", "Peak contact force (N)", "{:.0f}"),
-    ("time_s", "Time per desk (s)", "{:.1f}"),
+    ("reached_95", "Episodes reaching 95% clean", "{:.0%}"),
+    ("t95_s", "Time to 95% clean (s, median of those)", "{:.1f}"),
+    ("time_s", "Episode length (s; learned policies always run 60)", "{:.1f}"),
     ("success", "Success rate (>=95% dirt, <=1% streaked, <=60 s)", "{:.0%}"),
 ]
 
@@ -30,10 +32,10 @@ def main(dirs: list[str]):
     print("| Metric | " + " | ".join(s["_name"] for s in sums) + " |")
     print("|---|" + "---|" * len(sums))
     for key, label, fmt in ROWS:
-        print(f"| {label} | " + " | ".join(fmt.format(s[key]) for s in sums) + " |")
+        print(f"| {label} | " + " | ".join("n/a" if s.get(key) is None else fmt.format(s[key]) for s in sums) + " |")
     print(
-        f"\nEpisodes per column: {', '.join(str(s['n']) for s in sums)}. Task config overrides: "
-        + "; ".join(f"{s['_name']}={s.get('task_config', {})}" for s in sums)
+        f"\nEpisodes per column: {', '.join(str(s['n']) for s in sums)}. Rooms: "
+        + "; ".join(f"{s['_name']}={s.get('rooms', 'nominal')}" for s in sums)
     )
 
 

@@ -19,11 +19,12 @@ acceptance criteria. Do not add frameworks, abstractions, or features that no mi
 | Doc | When |
 |---|---|
 | `docs/BRIEF.md` | What was asked, what we changed and why, success criteria |
-| `docs/DESIGN.md` | Architecture and the design decisions (D1 to D11). Read before changing env or policy code |
+| `docs/DESIGN.md` | Architecture and the design decisions (D1 to D12). Read before changing env or policy code |
 | `docs/VERIFIED_STACK.md` | Exact versions, install, every gotcha found while verifying, measured numbers |
 | `docs/MILESTONES.md` | The task list with acceptance criteria. Work top to bottom |
 | `docs/EVAL.md` | Metric definitions and the comparison protocol |
 | `docs/WRITEUP_TEMPLATE.md` | Final half-page structure |
+| `docs/RUNPOD.md` | Running the GPU part (demos, training, evals) on a RunPod pod with `scripts/runpod_pipeline.sh` |
 
 ## Golden rules
 
@@ -53,6 +54,7 @@ make eval-act eval-dp   # closed-loop eval of the last checkpoints on seeds 0-49
 make compare            # markdown comparison table -> results/comparison.md
 make eval-rooms         # Johannis's comparison: privileged/nominal script + ACT in every room setting (DESIGN D10)
 make compare-rooms      # one table per room setting -> results/comparison_rooms.md
+bash scripts/runpod_pipeline.sh   # the whole GPU part end to end (docs/RUNPOD.md)
 ```
 
 Override with variables, e.g. `make demos EPISODES=20`, `make eval-act SEEDS=0-9 DEVICE=cpu`.
@@ -73,6 +75,7 @@ scripts/
   record_demos.py demos -> LeRobotDataset, with DART noise (noise executed, clean action recorded)
   eval_policy.py  scripted or learned policy on fixed seeds -> episodes.jsonl, summary.json, mp4s
   compare.py      results/*/summary.json -> markdown table
+  runpod_pipeline.sh  preflight -> tests -> demo shards -> merge -> ACT -> room evals -> tables -> push results
 tests/test_smoke.py  invariants that were measured (versions, axes, force readout, end-to-end baseline)
 ```
 
@@ -88,7 +91,8 @@ These were measured on 2026-12-11. Details and evidence in `docs/VERIFIED_STACK.
 - Fixed bodies never collide in MuJoCo, so "no contacts" proves nothing about overlap. Use `mj_geomDistance`.
 - A seed is fully reproducible only because `DeskWipe._reset_internal` re-seeds NumPy's global RNG (robosuite's
   robot init noise uses it). Don't remove that, and don't call `np.random.seed` elsewhere.
-- Success = dirt >= 95%, streaked <= 1%, time <= 60 s. Streaks mostly come from a saturated cloth (load > 200
+- Success = dirt >= 95% at the end, reached within 60 s (`t95_s`), streaked <= 1%. Learned policies have no
+  "done" and always run 60 s, so compare `t95_s`, not `time_s`. Streaks mostly come from a saturated cloth (load > 200
   discs); light-contact streaks are rare because rigid-pad contact is close to on/off (DESIGN D11).
 - Action (BASIC composite controller, Panda): 7-D `[dx, dy, dz, dax, day, daz, grip]`, each in [-1, 1].
   Position scale 0.05 m per unit, rotation 0.5 rad per unit, deltas in the robot base frame. grip: -1 open, +1 close.
@@ -133,4 +137,6 @@ These were measured on 2026-12-11. Details and evidence in `docs/VERIFIED_STACK.
 - Don't let a learned policy output forces or joint torques. It outputs OSC pose deltas; pressure comes from the
   controller plus the scripted force loop in demos. See DESIGN D7.
 - Don't push models or datasets to the Hugging Face Hub (`--policy.push_to_hub=false` is set everywhere).
+- Don't commit `data/` or `outputs/` (large, git-ignored). `results/` IS committed: that's how runs on the GPU
+  box get back to the owner and to Claude in claude.ai.
 - Don't start long training runs on CPU. Training belongs on the GPU box (RunPod, headless).

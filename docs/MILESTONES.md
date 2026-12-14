@@ -63,6 +63,9 @@ Follow-on that now has a purpose: **S2 (turn to a clean face)** would fix the he
 
 ---
 
+**M4 to M6 on the GPU box: `bash scripts/runpod_pipeline.sh` runs all three (docs/RUNPOD.md).** The sections below
+say what each stage must achieve; the script implements them.
+
 ## M4. Record demos. **NEXT** (30 min of work, compute varies; GPU box recommended)
 
 1. Smoke: `make demos EPISODES=4`. Open a video under `data/deskwipe/videos/` and confirm upright images with

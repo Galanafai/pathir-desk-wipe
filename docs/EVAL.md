@@ -11,7 +11,8 @@
 | `time_s` | Control steps / 20 Hz. The episode horizon is 60 s. |
 | `streak_frac` | Fraction of 1 cm desk cells left streaked at the end (DESIGN D11): marked under the pad's trailing edge during light/tilted contact or when the cloth load exceeds `load_cap`, cleared by a later good pass. |
 | `cloth_load` | Dirt discs picked up by the cloth face (streaks once above `load_cap = 200`). |
-| `success` | `dirt_removed >= 0.95`, `streak_frac <= 0.01` and `time_s <= 60`. |
+| `t95_s` | Seconds until 95% of the dirt was first gone (None if never). The fair time metric: a learned policy has no "done" and always runs the full 60 s, so `time_s` is always 60 for it. Summaries report the median over episodes that got there, plus `reached_95`. |
+| `success` | `dirt_removed >= 0.95`, `t95_s <= 60` and `streak_frac <= 0.01`. |
 
 Pad force = summed normal force of all contacts between geom `cloth_pad` and geom `table_collision`
 (`mujoco.mj_contactForce`), updated every control step.
