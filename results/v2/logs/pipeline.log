@@ -113,3 +113,4 @@ results/v2/video_hd/random_cloth_left/privileged/episodes.jsonl: {"dirt_removed"
 results/v2/video_hd/random_desk_074/act/episodes.jsonl: {"dirt_removed": 0.00666666666666671, "coverage": 0.08194444
 results/v2/video_hd/random_desk_074/nominal/episodes.jsonl: {"dirt_removed": 0.0, "coverage": 0.0, "force_in_range": 0.0
 results/v2/video_hd/random_desk_074/privileged/episodes.jsonl: {"dirt_removed": 0.9333333333333333, "coverage": 0.912222222
+[08:50:43] done

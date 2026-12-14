@@ -122,7 +122,7 @@ The loss curve was lost to a log filter bug (fixed in the pipeline afterwards).
 
 ---
 
-## M8. ACT v2. **TODO (on the GPU box)**
+## M8. ACT v2. **DONE** (2026-12-14, 91499fc)
 
 `scripts/runpod_v2.sh` (docs/RUNPOD.md section 6, DESIGN D13). Smoke-tested end to end on CPU on 2026-12-14.
 
@@ -130,6 +130,10 @@ The loss curve was lost to a log filter bug (fixed in the pipeline afterwards).
 and seeds), the no-ensembling ablation on random rooms, the validation scores per checkpoint in
 `results/v2/logs/pipeline.log`, and `results/v2/final_video.mp4` with HD clips. Then update docs/WRITEUP.md with
 the v2 row, whatever it shows.
+
+**Result:** 277 of 304 demos kept, 120k steps, checkpoint 80k chosen (71% dirt on validation seeds 50-59, 57% on the
+random test seeds). Dirt removed rose with the cloth on the left (1% to 41%) and on the 0.86 m desk (39% to 66%). The
+other three rooms moved by less than the desk-to-desk noise, and success fell in default, random and desk 0.74.
 
 ---
 
@@ -160,3 +164,8 @@ the v2 row, whatever it shows.
 | 2026-12-14 | 0a4138b | M5 | ACT 40k, room random+cloth_left | 0-19 | 0.6% | 0.5% | 5.0% | 2 N | t95 n/a | success 0% (privileged 55%, nominal script 0%) |
 | 2026-12-14 | 0a4138b | M5 | ACT 40k, room random+desk_074 | 0-19 | 25.2% | 23.5% | 53.9% | 56 N | t95 35.9 s | success 10% (privileged 50%, nominal script 0%) |
 | 2026-12-14 | 0a4138b | M5 | ACT 40k, room random+desk_086 | 0-19 | 38.8% | 38.5% | 70.7% | 88 N | t95 36.6 s | success 5% (privileged 65%, nominal script 0%) |
+| 2026-12-14 | 91499fc | M8 | ACT v2 80k, room nominal | 0-19 | 55.8% | 54.5% | 62.8% | 80 N | t95 31.1 s | success 5% (v1 35%); streaked 2.45% |
+| 2026-12-14 | 91499fc | M8 | ACT v2 80k, room random | 0-19 | 56.7% | 55.1% | 75.5% | 89 N | t95 29.1 s | success 5% (v1 25%); streaked 5.06%. No ensembling: 59.4% dirt, 30% success, 1.56% streaked |
+| 2026-12-14 | 91499fc | M8 | ACT v2 80k, room random+cloth_left | 0-19 | 40.9% | 44.6% | 84.9% | 75 N | t95 26.8 s | success 5% (v1 0%); streaked 8.07%; inside v2's demo range |
+| 2026-12-14 | 91499fc | M8 | ACT v2 80k, room random+desk_074 | 0-19 | 15.4% | 13.8% | 57.3% | 122 N | t95 28.4 s | success 0% (v1 10%); streaked 3.63% |
+| 2026-12-14 | 91499fc | M8 | ACT v2 80k, room random+desk_086 | 0-19 | 66.4% | 66.7% | 90.9% | 88 N | t95 26.5 s | success 10% (v1 5%); streaked 3.14% |

@@ -121,3 +121,6 @@ results/v2/video_hd/random_desk_074/act/episodes.jsonl: {"dirt_removed": 0.00666
 results/v2/video_hd/random_desk_074/nominal/episodes.jsonl: {"dirt_removed": 0.0, "coverage": 0.0, "force_in_range": 0.0
 results/v2/video_hd/random_desk_074/privileged/episodes.jsonl: {"dirt_removed": 0.9333333333333333, "coverage": 0.912222222
 frames 1570 seconds 78.5 size 1536x512
+To https://github.com/Galanafai/pathir-desk-wipe.git
+   60a6f29..91499fc  HEAD -> main
+[08:50:43] done
