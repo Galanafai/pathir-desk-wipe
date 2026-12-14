@@ -128,4 +128,4 @@ metrics captions. Write-up from `docs/WRITEUP_TEMPLATE.md`.
 | 2026-12-13 | e77f1a7 | M1 | scripted (privileged) | 0-19 | 97.3% | 95.4% | 92.7% | median 85 N | 46.5 s | corner gating, max_reach 0.77, force guard 60 N; success 16/20 |
 | 2026-12-13 | c7301c2 | M2 | scripted (privileged) | 0-19 | 97.7% | 95.6% | 94.7% | ~77 N | 46.4 s | reproducible seeds; streaked 0.13%; success 16/20 |
 | 2026-12-13 | c7301c2 | M2 | scripted, heavy dirt 300 | 0 | 98.7% | 95.3% | 89.2% | 88 N | 47.0 s | streaked 41.7%, cloth load 296 > cap 200 |
-| 2026-12-13 | (M3 commit) | M3 | privileged vs nominal script | 0-9 | see DESIGN D10 table | | | | | random rooms: 96.1% vs 30.7% dirt; desk 0.74: 93.3% vs 0% |
+| 2026-12-13 | 8786c23 | M3 | privileged vs nominal script | 0-9 | see DESIGN D10 table | | | | | random rooms: 96.1% vs 30.7% dirt; desk 0.74: 93.3% vs 0% |
