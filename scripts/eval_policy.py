@@ -49,7 +49,7 @@ def parse_seeds(s: str) -> list[int]:
     return out
 
 
-def load_learned(path: str, device: str):
+def load_learned(path: str, device: str, temporal_ensemble: float | None = None):
     import torch
     from lerobot.configs.policies import PreTrainedConfig
     from lerobot.policies import make_pre_post_processors
@@ -58,6 +58,9 @@ def load_learned(path: str, device: str):
 
     cfg = PreTrainedConfig.from_pretrained(path)
     cfg.device = device
+    if temporal_ensemble is not None:  # ACT only: query every step and average overlapping chunks (ACT paper: 0.01)
+        cfg.temporal_ensemble_coeff = temporal_ensemble
+        cfg.n_action_steps = 1
     policy = get_policy_class(cfg.type).from_pretrained(path, config=cfg)
     policy.to(device).eval()
     pre, post = make_pre_post_processors(
@@ -93,6 +96,9 @@ def main():
     ap.add_argument("--max-steps", type=int, default=None, help="cap steps per episode (smoke tests only)")
     ap.add_argument("--wipe-params", default="{}", help="JSON overrides for the scripted policy's WipeParams")
     ap.add_argument(
+        "--temporal-ensemble", type=float, default=None, help="ACT only: temporal ensembling coefficient (0.01)"
+    )
+    ap.add_argument(
         "--video-size",
         type=int,
         default=0,
@@ -110,7 +116,7 @@ def main():
 
         if args.device == "cuda" and not torch.cuda.is_available():
             args.device = "mps" if torch.backends.mps.is_available() else "cpu"
-        agent = load_learned(args.policy, args.device)
+        agent = load_learned(args.policy, args.device, args.temporal_ensemble)
     ctrl = load_composite_controller_config(controller="BASIC", robot="Panda")
     task_cfg = json.loads(args.task_config)
 
@@ -162,6 +168,7 @@ def main():
         n=len(rows),
         policy=args.policy,
         rooms=args.rooms,
+        temporal_ensemble=args.temporal_ensemble,
         task_config=task_cfg,
         wipe_params=json.loads(args.wipe_params),
     )

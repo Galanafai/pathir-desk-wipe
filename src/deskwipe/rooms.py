@@ -21,6 +21,18 @@ RANDOM_ROOM = dict(
     desk_top_z=(0.77, 0.83),
 )
 
+# Wider demo distribution for ACT v2 (DESIGN D13): cloth anywhere left to right. Eval rooms stay RANDOM_ROOM so v1
+# and v2 are scored on identical desks; "cloth_left" is out of distribution for v1 but inside this range for v2.
+WIDE_ROOM = dict(
+    cloth_x=(-0.20, -0.02),
+    cloth_y=(-0.45, 0.45),
+    cloth_yaw=(-0.3, 0.3),
+    desk_top_z=(0.77, 0.83),
+    # The privileged script cannot grasp a cloth 24 cm from the base (front centre); 28 cm worked (2026-12-14).
+    min_dist_from_base=0.28,
+    base_xy=(-0.44, 0.0),
+)
+
 # Out-of-distribution variants (eval only), applied on top of a random room.
 OOD = {
     "cloth_left": dict(cloth_x_range=(-0.20, -0.10), cloth_y_range=(0.30, 0.40)),
@@ -45,12 +57,29 @@ def random_room(seed: int) -> dict:
     return dict(cloth_x_range=(x, x), cloth_y_range=(y, y), cloth_yaw_range=(yaw, yaw), desk_top_z=z)
 
 
+def wide_room(seed: int) -> dict:
+    """Demo room for ACT v2: like random_room but the cloth can be anywhere left to right (rejection-sampled to
+    stay reachable)."""
+    rng = np.random.default_rng([seed, 3])
+    w = WIDE_ROOM
+    while True:
+        x = float(rng.uniform(*w["cloth_x"]))
+        y = float(rng.uniform(*w["cloth_y"]))
+        if np.hypot(x - w["base_xy"][0], y - w["base_xy"][1]) >= w["min_dist_from_base"]:
+            break
+    yaw = float(rng.uniform(*w["cloth_yaw"]))
+    z = float(rng.uniform(*w["desk_top_z"]))
+    return dict(cloth_x_range=(x, x), cloth_y_range=(y, y), cloth_yaw_range=(yaw, yaw), desk_top_z=z)
+
+
 def room(kind: str, seed: int) -> dict:
-    """kind: 'nominal', 'random', or 'random+<ood>' with <ood> a key of OOD (e.g. 'random+desk_074')."""
+    """kind: 'nominal', 'random', 'wide' (v2 demos only), or 'random+<ood>' (e.g. 'random+desk_074')."""
     if kind == "nominal":
         return nominal_room()
     if kind == "random":
         return random_room(seed)
+    if kind == "wide":
+        return wide_room(seed)
     if kind.startswith("random+"):
         cfg = random_room(seed)
         cfg.update(OOD[kind.split("+", 1)[1]])

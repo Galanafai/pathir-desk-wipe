@@ -72,6 +72,12 @@ On the RunPod GPU container: same commands. EGL works with or without a GPU (ver
 20. **In a container `nproc` shows the host's cores** (256 on a 32 vCPU pod), and `nproc` also obeys
     `OMP_NUM_THREADS`. For `runpod_pipeline.sh`, set `SHARDS=16 MAX_JOBS=16 OMP_NUM_THREADS=2` explicitly.
 
+21. **ffmpeg rounds video sizes up to a multiple of 16** (`--video-size 540` gives 544 x 544 frames). Harmless;
+    `make_video.py` resizes anyway.
+22. **ACT v2 changed the state to 20-D.** The v1 checkpoint can only be run from commit `149d5bb` (CLAUDE.md).
+    `scripts/runpod_v2.sh` was smoke-tested end to end on CPU on 2026-12-14 (demos with hold-after-done, merge,
+    training, validation pick, room evals with and without ensembling, v1 vs v2 tables, HD render, video).
+
 ## 4. Measured numbers
 
 ### Contact force readout

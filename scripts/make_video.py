@@ -27,7 +27,7 @@ SPEED = 3
 FONT = cv2.FONT_HERSHEY_SIMPLEX
 ROOMS = [
     ("random", "A new room: cloth moved a little, desk 2 cm lower"),
-    ("random_cloth_left", "Cloth on the robot's left (never in the demos)"),
+    ("random_cloth_left", os.environ.get("CLOTH_LEFT_TITLE", "Cloth on the robot's left (never in the demos)")),
     ("random_desk_074", "Desk 6 cm lower than normal (3 cm below any demo)"),
 ]
 POLICIES = [
@@ -103,12 +103,28 @@ for room, desc in ROOMS:
         video.append(f)
     video += [video[-1]] * int(1.5 * FPS)  # hold the final scores
 
-# End card numbers are typed in from results/comparison_rooms.md (2026-12-14 run); update them with new results.
+
+def n_desks(room, pol):
+    return json.loads(open(f"{R}/rooms/{room}/{pol}/summary.json").read())["n"]
+
+
+def dirt(room, pol):
+    return json.loads(open(f"{R}/rooms/{room}/{pol}/summary.json").read())["dirt_removed"] * 100
+
+
 video += card(
     [
-        ("Random new rooms, 20 desks: dirt removed", 1.05),
-        ("perfect-knowledge script 96%    one-room script 21%    ACT 60%", 0.85),
-        ("Cloth on the unseen side: ACT 1%.   Desk 6 cm lower: ACT 25%, one-room script 0%", 0.75),
+        (f"New rooms like the demos, {n_desks('random', 'act')} desks: dirt removed", 1.05),
+        (
+            f"perfect-knowledge script {dirt('random', 'privileged'):.0f}%    one-room script "
+            f"{dirt('random', 'nominal'):.0f}%    ACT {dirt('random', 'act'):.0f}%",
+            0.85,
+        ),
+        (
+            f"Cloth on the robot's left: ACT {dirt('random_cloth_left', 'act'):.0f}%.   Desk 6 cm lower: ACT "
+            f"{dirt('random_desk_074', 'act'):.0f}%, one-room script {dirt('random_desk_074', 'nominal'):.0f}%",
+            0.75,
+        ),
     ],
     5,
 )

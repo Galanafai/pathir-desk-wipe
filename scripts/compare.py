@@ -2,6 +2,7 @@
 
 Usage:
     python scripts/compare.py results/scripted results/act results/diffusion > results/comparison.md
+    python scripts/compare.py "ACT v1=results/rooms/random/act" "ACT v2=results/v2/rooms/random/act"   # labels
 """
 
 from __future__ import annotations
@@ -26,8 +27,9 @@ ROWS = [
 def main(dirs: list[str]):
     sums = []
     for d in dirs:
-        s = json.loads((Path(d) / "summary.json").read_text())
-        s["_name"] = Path(d).name
+        label, _, path = d.rpartition("=")  # optional "label=path"
+        s = json.loads((Path(path) / "summary.json").read_text())
+        s["_name"] = label or Path(path).name
         sums.append(s)
     print("| Metric | " + " | ".join(s["_name"] for s in sums) + " |")
     print("|---|" + "---|" * len(sums))

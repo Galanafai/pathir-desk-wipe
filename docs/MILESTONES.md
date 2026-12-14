@@ -122,6 +122,17 @@ The loss curve was lost to a log filter bug (fixed in the pipeline afterwards).
 
 ---
 
+## M8. ACT v2. **TODO (on the GPU box)**
+
+`scripts/runpod_v2.sh` (docs/RUNPOD.md section 6, DESIGN D13). Smoke-tested end to end on CPU on 2026-12-14.
+
+**Acceptance:** `results/v2/comparison_rooms.md` with ACT v1 and ACT v2 columns for all 5 room settings (same rooms
+and seeds), the no-ensembling ablation on random rooms, the validation scores per checkpoint in
+`results/v2/logs/pipeline.log`, and `results/v2/final_video.mp4` with HD clips. Then update docs/WRITEUP.md with
+the v2 row, whatever it shows.
+
+---
+
 ## Optional extensions (only if time is left; ranked)
 
 - **S2. Turn to clean face.** Resets cloth load. Now has a purpose once M2 lands (heavy-dirt rooms exceed

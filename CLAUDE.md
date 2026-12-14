@@ -19,7 +19,7 @@ acceptance criteria. Do not add frameworks, abstractions, or features that no mi
 | Doc | When |
 |---|---|
 | `docs/BRIEF.md` | What was asked, what we changed and why, success criteria |
-| `docs/DESIGN.md` | Architecture and the design decisions (D1 to D12). Read before changing env or policy code |
+| `docs/DESIGN.md` | Architecture and the design decisions (D1 to D13). Read before changing env or policy code |
 | `docs/VERIFIED_STACK.md` | Exact versions, install, every gotcha found while verifying, measured numbers |
 | `docs/MILESTONES.md` | The task list with acceptance criteria. Work top to bottom |
 | `docs/EVAL.md` | Metric definitions and the comparison protocol |
@@ -46,7 +46,7 @@ acceptance criteria. Do not add frameworks, abstractions, or features that no mi
 
 ```bash
 make install            # uv venv (Python 3.12) + editable install with pinned deps
-make test               # 11 invariant tests, ~20 s on CPU (includes one full scripted episode)
+make test               # 13 invariant tests, ~20 s on CPU (includes one full scripted episode)
 make baseline           # scripted policy on eval seeds 0-49 -> results/scripted/
 make demos              # 150 scripted demos with DART noise -> data/deskwipe/ (LeRobotDataset v3)
 make train-act          # ACT on data/deskwipe (GPU)
@@ -55,7 +55,8 @@ make eval-act eval-dp   # closed-loop eval of the last checkpoints on seeds 0-49
 make compare            # markdown comparison table -> results/comparison.md
 make eval-rooms         # Johannis's comparison: privileged/nominal script + ACT in every room setting (DESIGN D10)
 make compare-rooms      # one table per room setting -> results/comparison_rooms.md
-bash scripts/runpod_pipeline.sh   # the whole GPU part end to end (docs/RUNPOD.md)
+bash scripts/runpod_pipeline.sh   # v1: the whole GPU part end to end (docs/RUNPOD.md)
+bash scripts/runpod_v2.sh         # ACT v2: wide demos, progress inputs, longer training, TE (docs/RUNPOD.md section 6)
 ```
 
 Override with variables, e.g. `make demos EPISODES=20`, `make eval-act SEEDS=0-9 DEVICE=cpu`.
@@ -77,7 +78,9 @@ scripts/
   eval_policy.py  scripted or learned policy on fixed seeds -> episodes.jsonl, summary.json, mp4s
   compare.py      results/*/summary.json -> markdown table
   runpod_pipeline.sh  preflight -> tests -> demo shards -> merge -> ACT -> room evals -> tables -> push results
-  make_video.py   results/ -> results/final_video.mp4 (3 policies side by side, 3 rooms)
+  make_video.py   results dir -> final_video.mp4 (3 policies side by side, 3 rooms; HD clips if present)
+  render_hd.sh    re-run the 9 video episodes with a 540 px camera (needs the ACT checkpoint: GPU box)
+  runpod_v2.sh    ACT v2 end to end -> results/v2/
 tests/test_smoke.py  invariants that were measured (versions, axes, force readout, end-to-end baseline)
 ```
 
@@ -108,8 +111,11 @@ These were measured on 2026-12-11. Details and evidence in `docs/VERIFIED_STACK.
 - `horizon = 1200` steps at 20 Hz = the brief's 60 s limit. Episodes that need more steps have failed the brief.
 - The weld grasp (`weld_grasp=True`, default) locks the cloth to the hand once both fingers touch the ridge and
   the gripper command is positive. It releases on a negative command. See DESIGN D3.
-- `observation.state` is 10-D with **no cloth pose and no desk height**, and the `deskview` camera is fixed in
-  the world at z = 2.05. Both on purpose (DESIGN D10). Never add ground truth back into policy inputs.
+- `observation.state` is **20-D** since ACT v2 (DESIGN D13): arm state (10) + progress (10: elapsed time, pressed
+  fraction overall and in 8 regions). **No cloth pose and no desk height**, and the `deskview` camera is fixed in
+  the world at z = 2.05 (DESIGN D10). Never add ground truth back into policy inputs.
+- The v1 ACT checkpoint expects the old 10-D state. To run it (e.g. `render_hd.sh` for the v1 video), check out
+  commit `149d5bb` first.
 - The scripted policy has two modes (`WipeParams.perception`). `privileged` reads the true cloth pose and desk
   height (upper bound). `nominal` assumes the default room (a script written for one room). Learned policies are
   compared against both, over the rooms in `rooms.py` (DESIGN D10, EVAL.md).

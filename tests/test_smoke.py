@@ -135,3 +135,25 @@ def test_nominal_script_misses_a_moved_cloth(ctrl, perception, expect_grasp):
     while pol.seg_i < 4:  # approach, descend, close, lift
         env.step(pol.act(env))
     assert env.grasp_attached == expect_grasp
+
+
+def test_progress_features(ctrl):
+    """ACT v2 inputs (DESIGN D13): 10 numbers from clock + own pressing history, in [0, 1], time increasing."""
+    env = make(ctrl)
+    p0 = env.progress_features()
+    for _ in range(5):
+        env.step(np.zeros(7))
+    p1 = env.progress_features()
+    assert p0.shape == (10,) and p1.shape == (10,)
+    assert p1[0] > p0[0]
+    assert ((p1 >= 0) & (p1 <= 1)).all()
+
+
+def test_wide_rooms_stay_reachable():
+    from deskwipe.rooms import WIDE_ROOM, room
+
+    bx, by = WIDE_ROOM["base_xy"]
+    for s in range(100000, 100300):
+        r = room("wide", s)
+        x, y = r["cloth_x_range"][0], r["cloth_y_range"][0]
+        assert np.hypot(x - bx, y - by) >= WIDE_ROOM["min_dist_from_base"]

@@ -279,3 +279,30 @@ A "dirt-aware" expert (skip clean rows) remains an optional extra.
 rooms like the demos (60% dirt vs 21% and 96%), failed completely on the cloth's unseen side, and degraded outside
 the demo desk heights. Its main in-distribution failure is losing its place in the sweep, which points to giving it
 progress information or splitting the task into skills.
+
+### D13. ACT v2: what changes and why (2026-12-14)
+
+v1 results (docs/WRITEUP.md): 60% dirt in new rooms vs 21% for the one-room script and 96% for the
+perfect-knowledge script; 1% with the cloth on the unseen side; in seen rooms many runs stop partway. Each v2
+change targets one observed failure and is backed by a source or by the code:
+
+| Change | Failure it targets | Evidence |
+|---|---|---|
+| Progress inputs in the state: elapsed time, pressed fraction overall and in 8 regions (10 numbers; state 10 -> 20) | Loses its place in the long, repetitive sweep; stops partway | Long-horizon imitation work names this "visual aliasing": policies without history lose track of progress and stop early; stage/progress conditioning fixes it (StageACT arXiv 2509.13200, DSSP arXiv 2605.14598, PALM arXiv 2601.07060) |
+| Demos with the cloth anywhere left to right (`rooms.py` "wide"; spawns >= 28 cm from the base, where the expert can grasp) | Never grasps a cloth on the unseen side | LeRobot's SmolVLA guide: have enough demonstrations per variation (huggingface.co/docs/lerobot/smolvla). Measured: expert fails at 24 cm from the base, works at 28 cm |
+| Demos keep recording after the script finishes, holding still | v1 ran 60 s but demos ended at ~47 s; behaviour after that was undefined | v1 videos |
+| 300 demos, 120k steps (v1: 148 demos, 40k steps, ~9 passes) | Pauses mid-episode, rough motion | ACT repo: "if your ACT policy is jerky or pauses in the middle of an episode, just train for longer" (github.com/tonyzhao/act README) |
+| Temporal ensembling at eval, coefficient 0.01 (n_action_steps 1) | Rough, inconsistent motion; streaks | ACT paper (arXiv 2304.13705); CogACT ablation (arXiv 2411.19650): average success 50.7 -> 58.9 with temporal ensembling. LeRobot 0.7.1 supports it at load time (checked) |
+| Checkpoint picked on validation seeds 50-59 | v1 used the last checkpoint unchecked | EVAL.md protocol |
+
+Why the progress inputs are fair (D10 still holds): they come from the robot's own clock, its own kinematics and
+its force sensor (where it has pressed so far), which a real robot has. They contain no dirt, no cloth pose and no
+desk height. They are coarse on purpose: LeRobot normalizes state as (x - mean) / (std + 1e-8), so a feature that
+never varies in the demos would explode at eval; every region gets pressed in every demo, so their std is healthy.
+
+Not chosen: SmolVLA (450M, ~4 h per 20k steps on an A100 per LeRobot docs, slower on a 3090, and still no progress
+signal); Diffusion Policy (no progress signal either; more compute); image augmentation (no evidence it targets
+these failures).
+
+What stays the same so v1 and v2 compare like for like: eval rooms, eval seeds, metrics, scripted columns.
+"cloth_left" is out of distribution for v1 but inside v2's demo range; tables and video say so.

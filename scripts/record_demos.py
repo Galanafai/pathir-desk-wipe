@@ -43,6 +43,12 @@ def main():
     ap.add_argument("--images", action="store_true", help="store PNG frames instead of videos (debugging)")
     ap.add_argument("--rooms", default="random", help="room sampler (deskwipe/rooms.py); demos use random rooms")
     ap.add_argument("--max-steps", type=int, default=None, help="cap steps per episode (smoke tests only)")
+    ap.add_argument(
+        "--hold-after-done",
+        action="store_true",
+        help="keep recording until the 60 s horizon after the script finishes, holding still (ACT v2): the learned "
+        "policy always runs 60 s, so it should see what to do once the desk is done",
+    )
     args = ap.parse_args()
 
     out = Path(args.out)
@@ -68,14 +74,14 @@ def main():
         pol.reset(env)
         noisy = rng.random() < args.noise_frac
         t0, steps = time.time(), 0
-        while not pol.done and steps < (args.max_steps or env.horizon):
+        while (not pol.done or args.hold_after_done) and steps < (args.max_steps or env.horizon):
             a = pol.act(env)
             frame = obs_to_frame(obs)
             frame["action"] = a.astype(np.float32)
             frame["task"] = TASK
             ds.add_frame(frame)
             a_exec = a.copy()
-            if noisy:
+            if noisy and not pol.done:
                 a_exec[:2] += rng.normal(0, args.noise_std, 2)  # x,y only: z noise causes force spikes
             obs, _, done, _ = env.step(np.clip(a_exec, -1, 1))
             steps += 1

@@ -94,3 +94,47 @@ writes the comparison, video captions and the half page.
 
 Env vars: `EPISODES` (150), `SHARDS` (auto), `STEPS` (40000), `ROOM_SEEDS` (0-19), `DEVICE` (cuda), `BACKBONE`
 (ImageNet ResNet-18), `MAX_JOBS` (auto), `PUSH` (1).
+
+## 6. Second run: HD video of v1, then ACT v2 (DESIGN D13)
+
+**Human steps after restarting a stopped pod** (the container disk was wiped; /workspace kept the repo, venv,
+dataset and checkpoints):
+```bash
+echo 'export PATH="$HOME/.local/bin:$PATH" UV_PYTHON_INSTALL_DIR=/workspace/.uv/python UV_CACHE_DIR=/workspace/.uv/cache' >> ~/.bashrc
+source ~/.bashrc
+apt-get update && apt-get install -y make gh libegl1 libgl1
+gh auth login && gh auth setup-git
+curl -fsSL https://claude.ai/install.sh | bash && source ~/.bashrc
+cd /workspace/pathir-desk-wipe && claude
+```
+
+**Prompt for Claude Code:**
+```
+Read CLAUDE.md and section 6 of docs/RUNPOD.md, then do the following and report back.
+
+1. git pull. source .venv/bin/activate. Run `make test`.
+2. HD video for the v1 model. The v1 checkpoint needs the old 10-D state, so:
+     git stash -u; git checkout 149d5bb
+     SIZE=540 DEVICE=cuda bash scripts/render_hd.sh        # writes results/video_hd/ (untracked, survives checkout)
+     git checkout main; git stash pop || true
+   Then: python scripts/make_video.py results results/final_video.mp4
+   Check one frame with ffmpeg that the panels are sharp. Commit results/video_hd and results/final_video.mp4, push.
+3. Run ACT v2 in the background, logging to results/v2/logs/run.out:
+     SHARDS=16 MAX_JOBS=16 OMP_NUM_THREADS=2 bash scripts/runpod_v2.sh
+   (nproc is wrong in this container; see VERIFIED_STACK 3.20.) Check on it every ~15 minutes.
+   If a stage fails, read its log, fix only what's needed, run `make test`, commit the fix, re-run the script
+   (finished stages are skipped).
+4. When it finishes, check results/v2/comparison_rooms.md has ACT v1 and ACT v2 columns in all 5 rooms and that
+   results/v2/final_video.mp4 exists. The script commits and pushes results/v2.
+5. Add an M8 row per room to the Results log in docs/MILESTONES.md, mark M8 done, commit, push.
+6. Report: the v2 table for random rooms and cloth_left, the validation score per checkpoint, the no-ensembling
+   ablation, and wall time per stage.
+
+Do not change eval rooms, eval seeds or metric definitions. Do not commit data/ or outputs/. Do not push to the
+Hugging Face Hub. Do not change pinned versions.
+```
+
+**Expected time (estimate from the v1 run's measured stage times):** v1 HD render ~5 min; 300 demos with
+hold-after-done ~10 min; 120k steps ~2.9 h (v1: 40k in 57 min); validation ~5 min; room evals with temporal
+ensembling ~10 to 15 min (the policy runs every step instead of every 25); HD render ~5 min. **About 3.5 h,
+roughly $2 to $3.**

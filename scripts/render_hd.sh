@@ -9,11 +9,13 @@ SIZE=${SIZE:-540}
 DEVICE=${DEVICE:-cuda}
 POLICIES=${POLICIES:-"privileged nominal act"}
 CKPT=${CKPT:-outputs/train/act_deskwipe/checkpoints/last/pretrained_model}
+OUT=${OUT:-results/video_hd}          # v2: OUT=results/v2/video_hd
+TE_ARG=${TE:+--temporal-ensemble $TE}  # v2: TE=0.01
 for R in random random+cloth_left random+desk_074; do
-  D=results/video_hd/$(echo "$R" | tr '+' '_')
+  D=$OUT/$(echo "$R" | tr '+' '_')
   for P in $POLICIES; do
     if [ "$P" = act ]; then
-      python scripts/eval_policy.py --policy "$CKPT" --device "$DEVICE" --rooms "$R" --seeds 0 --video 1 \
+      python scripts/eval_policy.py --policy "$CKPT" --device "$DEVICE" --rooms "$R" --seeds 0 --video 1 $TE_ARG \
         --video-size "$SIZE" --out "$D/act" > /dev/null 2>&1 &
     else
       python scripts/eval_policy.py --policy scripted --wipe-params "{\"perception\": \"$P\"}" --rooms "$R" \
@@ -22,4 +24,4 @@ for R in random random+cloth_left random+desk_074; do
   done
   wait
 done
-for f in results/video_hd/*/*/episodes.jsonl; do echo "$f: $(cut -c1-60 "$f")"; done
+for f in "$OUT"/*/*/episodes.jsonl; do echo "$f: $(cut -c1-60 "$f")"; done

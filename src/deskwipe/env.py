@@ -302,7 +302,11 @@ class DeskWipe(ManipulationEnv):
         def coverage(obs_cache):
             return np.array([self.grid_hit.mean() if self.grid_hit is not None else 0.0])
 
-        for s in [cloth_pos, cloth_quat, pad_force, dirt_remaining, coverage]:
+        @sensor(modality=modality)
+        def progress(obs_cache):
+            return self.progress_features()
+
+        for s in [cloth_pos, cloth_quat, pad_force, dirt_remaining, coverage, progress]:
             observables[s.__name__] = Observable(name=s.__name__, sensor=s, sampling_rate=self.control_freq)
         return observables
 
@@ -522,6 +526,18 @@ class DeskWipe(ManipulationEnv):
             streak_frac=float(self.streak.mean()),
             cloth_load=int(self.cloth_load),
         )
+
+    def progress_features(self) -> np.ndarray:
+        """10 numbers a real robot could know from its own clock, kinematics and force sensing (DESIGN D13):
+        elapsed fraction of the 60 s budget, fraction of the desk pressed so far, and the pressed fraction in 8 desk
+        regions (4 bands from back to front x 2 halves left/right). No dirt, cloth pose or desk height."""
+        t = len(self.force_log) / self.horizon if self.force_log is not None else 0.0
+        if self.grid_hit is None:
+            return np.zeros(10)
+        nx, ny = (np.round(self.desk_size[:2] / self.cfg["grid_res"])).astype(int)
+        g = self.grid_hit.reshape(nx, ny).astype(float)  # [x: front->back, y: right->left]
+        regions = g.reshape(4, nx // 4, 2, ny // 2).mean(axis=(1, 3)).ravel()
+        return np.concatenate([[t, g.mean()], regions])
 
     def _check_success(self):
         return bool(self.dirt_alive is not None and self.dirt_alive.mean() <= 0.05)
