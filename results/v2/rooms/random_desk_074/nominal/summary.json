@@ -1,0 +1,18 @@
+{
+  "dirt_removed": 0.0006666666666666655,
+  "coverage": 0.0029722222222222225,
+  "streak_frac": 4.861111111111111e-05,
+  "force_in_range": 0.05,
+  "force_max": 2.081923549440295,
+  "time_s": 47.67,
+  "success": 0.0,
+  "reached_95": 0.0,
+  "t95_s": null,
+  "n": 20,
+  "policy": "scripted",
+  "rooms": "random+desk_074",
+  "task_config": {},
+  "wipe_params": {
+    "perception": "nominal"
+  }
+}

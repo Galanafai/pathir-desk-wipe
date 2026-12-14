@@ -1,0 +1,123 @@
+[05:39:49] v2 preflight: 457 GB RAM, max_jobs=16, shards=16, episodes=300, steps=120000, TE=0.01
+cuda available: True
+13 passed in 17.16s
+[05:40:09] recording 16 shards x 19 episodes (wide rooms, hold after done)
+kept 17/19 episodes -> data/v2_shard0
+kept 17/19 episodes -> data/v2_shard1
+kept 16/19 episodes -> data/v2_shard10
+kept 19/19 episodes -> data/v2_shard11
+kept 17/19 episodes -> data/v2_shard12
+kept 16/19 episodes -> data/v2_shard13
+kept 16/19 episodes -> data/v2_shard14
+kept 17/19 episodes -> data/v2_shard15
+kept 19/19 episodes -> data/v2_shard2
+kept 18/19 episodes -> data/v2_shard3
+kept 19/19 episodes -> data/v2_shard4
+kept 16/19 episodes -> data/v2_shard5
+kept 18/19 episodes -> data/v2_shard6
+kept 16/19 episodes -> data/v2_shard7
+kept 18/19 episodes -> data/v2_shard8
+kept 18/19 episodes -> data/v2_shard9
+INFO 2026-12-14 05:48:10 _dataset.py:542 Episodes: 277, Frames: 332400
+[05:48:11] training ACT v2 (120000 steps)
+INFO 2026-12-14 08:29:24 t_train.py:1019 End of training
+[08:29:28] validation: every checkpoint on random rooms, seeds 50-59, TE=0.01
+  val 020000: dirt removed 0.000
+  val 040000: dirt removed 0.307
+  val 060000: dirt removed 0.463
+  val 080000: dirt removed 0.708
+  val 100000: dirt removed 0.513
+  val 120000: dirt removed 0.640
+best checkpoint: 080000
+[08:35:50] room evals with outputs/train/act_v2/checkpoints/080000/pretrained_model
+### nominal
+| Metric | privileged | nominal | ACT v1 | ACT v2 |
+|---|---|---|---|---|
+| Dirt removed | 97.7% | 92.6% | 64.8% | 55.8% |
+| Surface coverage | 95.6% | 90.2% | 62.1% | 54.5% |
+| Desk left streaked | 0.13% | 0.38% | 2.59% | 2.45% |
+| Time with force in range (while in contact) | 94.7% | 89.7% | 75.5% | 62.8% |
+| Peak contact force (N) | 77 | 73 | 100 | 80 |
+| Episodes reaching 95% clean | 80% | 80% | 45% | 30% |
+| Time to 95% clean (s, median of those) | 28.7 | 29.3 | 29.2 | 31.1 |
+| Episode length (s; learned policies always run 60) | 46.4 | 47.8 | 60.0 | 60.0 |
+| Success rate (>=95% dirt, <=1% streaked, <=60 s) | 80% | 80% | 35% | 5% |
+
+Episodes per column: 20, 20, 20, 20. Rooms: privileged=nominal; nominal=nominal; ACT v1=nominal; ACT v2=nominal
+
+### random
+| Metric | privileged | nominal | ACT v1 | ACT v2 | ACT v2 no ensembling |
+|---|---|---|---|---|---|
+| Dirt removed | 95.6% | 21.3% | 59.6% | 56.7% | 59.4% |
+| Surface coverage | 94.0% | 19.3% | 56.8% | 55.1% | 55.4% |
+| Desk left streaked | 0.59% | 1.15% | 2.78% | 5.06% | 1.56% |
+| Time with force in range (while in contact) | 85.3% | 76.0% | 78.6% | 75.5% | 72.2% |
+| Peak contact force (N) | 77 | 36 | 71 | 89 | 90 |
+| Episodes reaching 95% clean | 65% | 10% | 35% | 30% | 40% |
+| Time to 95% clean (s, median of those) | 27.2 | 29.9 | 26.0 | 29.1 | 27.9 |
+| Episode length (s; learned policies always run 60) | 46.5 | 48.8 | 60.0 | 60.0 | 60.0 |
+| Success rate (>=95% dirt, <=1% streaked, <=60 s) | 60% | 10% | 25% | 5% | 30% |
+
+Episodes per column: 20, 20, 20, 20, 20. Rooms: privileged=random; nominal=random; ACT v1=random; ACT v2=random; ACT v2 no ensembling=random
+
+### random_cloth_left
+| Metric | privileged | nominal | ACT v1 | ACT v2 |
+|---|---|---|---|---|
+| Dirt removed | 94.1% | 9.4% | 0.6% | 40.9% |
+| Surface coverage | 93.4% | 9.7% | 0.5% | 44.6% |
+| Desk left streaked | 0.36% | 0.95% | 0.07% | 8.07% |
+| Time with force in range (while in contact) | 86.9% | 80.6% | 5.0% | 84.9% |
+| Peak contact force (N) | 74 | 23 | 2 | 75 |
+| Episodes reaching 95% clean | 60% | 0% | 0% | 10% |
+| Time to 95% clean (s, median of those) | 26.6 | n/a | n/a | 26.8 |
+| Episode length (s; learned policies always run 60) | 46.5 | 48.8 | 60.0 | 60.0 |
+| Success rate (>=95% dirt, <=1% streaked, <=60 s) | 55% | 0% | 0% | 5% |
+
+Episodes per column: 20, 20, 20, 20. Rooms: privileged=random+cloth_left; nominal=random+cloth_left; ACT v1=random+cloth_left; ACT v2=random+cloth_left
+
+### random_desk_074
+| Metric | privileged | nominal | ACT v1 | ACT v2 |
+|---|---|---|---|---|
+| Dirt removed | 92.0% | 0.1% | 25.2% | 15.4% |
+| Surface coverage | 90.7% | 0.3% | 23.5% | 13.8% |
+| Desk left streaked | 0.14% | 0.00% | 3.48% | 3.63% |
+| Time with force in range (while in contact) | 77.3% | 5.0% | 53.9% | 57.3% |
+| Peak contact force (N) | 89 | 2 | 56 | 122 |
+| Episodes reaching 95% clean | 50% | 0% | 10% | 5% |
+| Time to 95% clean (s, median of those) | 26.3 | n/a | 35.9 | 28.4 |
+| Episode length (s; learned policies always run 60) | 45.6 | 47.7 | 60.0 | 60.0 |
+| Success rate (>=95% dirt, <=1% streaked, <=60 s) | 50% | 0% | 10% | 0% |
+
+Episodes per column: 20, 20, 20, 20. Rooms: privileged=random+desk_074; nominal=random+desk_074; ACT v1=random+desk_074; ACT v2=random+desk_074
+
+### random_desk_086
+| Metric | privileged | nominal | ACT v1 | ACT v2 |
+|---|---|---|---|---|
+| Dirt removed | 94.2% | 24.0% | 38.8% | 66.4% |
+| Surface coverage | 94.3% | 23.0% | 38.5% | 66.7% |
+| Desk left streaked | 0.00% | 0.44% | 1.69% | 3.14% |
+| Time with force in range (while in contact) | 89.7% | 26.7% | 70.7% | 90.9% |
+| Peak contact force (N) | 81 | 185 | 88 | 88 |
+| Episodes reaching 95% clean | 65% | 0% | 15% | 30% |
+| Time to 95% clean (s, median of those) | 25.1 | n/a | 36.6 | 26.5 |
+| Episode length (s; learned policies always run 60) | 42.4 | 53.2 | 60.0 | 60.0 |
+| Success rate (>=95% dirt, <=1% streaked, <=60 s) | 65% | 0% | 5% | 10% |
+
+Episodes per column: 20, 20, 20, 20. Rooms: privileged=random+desk_086; nominal=random+desk_086; ACT v1=random+desk_086; ACT v2=random+desk_086
+
+cp: warning: behavior of -n is non-portable and may change in future; use --update=none instead
+cp: warning: behavior of -n is non-portable and may change in future; use --update=none instead
+cp: warning: behavior of -n is non-portable and may change in future; use --update=none instead
+cp: warning: behavior of -n is non-portable and may change in future; use --update=none instead
+cp: warning: behavior of -n is non-portable and may change in future; use --update=none instead
+cp: warning: behavior of -n is non-portable and may change in future; use --update=none instead
+results/v2/video_hd/random/act/episodes.jsonl: {"dirt_removed": 0.14, "coverage": 0.32916666666666666, "for
+results/v2/video_hd/random/nominal/episodes.jsonl: {"dirt_removed": 0.26, "coverage": 0.10791666666666666, "for
+results/v2/video_hd/random/privileged/episodes.jsonl: {"dirt_removed": 0.9333333333333333, "coverage": 0.942638888
+results/v2/video_hd/random_cloth_left/act/episodes.jsonl: {"dirt_removed": 0.2733333333333333, "coverage": 0.301944444
+results/v2/video_hd/random_cloth_left/nominal/episodes.jsonl: {"dirt_removed": 0.21999999999999997, "coverage": 0.11347222
+results/v2/video_hd/random_cloth_left/privileged/episodes.jsonl: {"dirt_removed": 0.94, "coverage": 0.9477777777777778, "forc
+results/v2/video_hd/random_desk_074/act/episodes.jsonl: {"dirt_removed": 0.00666666666666671, "coverage": 0.08194444
+results/v2/video_hd/random_desk_074/nominal/episodes.jsonl: {"dirt_removed": 0.0, "coverage": 0.0, "force_in_range": 0.0
+results/v2/video_hd/random_desk_074/privileged/episodes.jsonl: {"dirt_removed": 0.9333333333333333, "coverage": 0.912222222
+frames 1570 seconds 78.5 size 1536x512

@@ -1,0 +1,17 @@
+{
+  "dirt_removed": 0.5133333333333333,
+  "coverage": 0.5533611111111111,
+  "streak_frac": 0.08784722222222222,
+  "force_in_range": 0.8752068967264994,
+  "force_max": 110.57115238410923,
+  "time_s": 60.0,
+  "success": 0.1,
+  "reached_95": 0.3,
+  "t95_s": 24.55,
+  "n": 10,
+  "policy": "outputs/train/act_v2/checkpoints/100000/pretrained_model",
+  "rooms": "random",
+  "temporal_ensemble": 0.01,
+  "task_config": {},
+  "wipe_params": {}
+}
