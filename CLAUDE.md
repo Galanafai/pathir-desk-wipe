@@ -19,7 +19,7 @@ acceptance criteria. Do not add frameworks, abstractions, or features that no mi
 | Doc | When |
 |---|---|
 | `docs/BRIEF.md` | What was asked, what we changed and why, success criteria |
-| `docs/DESIGN.md` | Architecture and the design decisions (D1 to D9). Read before changing env or policy code |
+| `docs/DESIGN.md` | Architecture and the design decisions (D1 to D11). Read before changing env or policy code |
 | `docs/VERIFIED_STACK.md` | Exact versions, install, every gotcha found while verifying, measured numbers |
 | `docs/MILESTONES.md` | The task list with acceptance criteria. Work top to bottom |
 | `docs/EVAL.md` | Metric definitions and the comparison protocol |
@@ -91,6 +91,17 @@ These were measured on 2026-12-11. Details and evidence in `docs/VERIFIED_STACK.
 - `horizon = 1200` steps at 20 Hz = the brief's 60 s limit. Episodes that need more steps have failed the brief.
 - The weld grasp (`weld_grasp=True`, default) locks the cloth to the hand once both fingers touch the ridge and
   the gripper command is positive. It releases on a negative command. See DESIGN D3.
+- `observation.state` is 10-D with **no cloth pose and no desk height**, and the `deskview` camera is fixed in
+  the world at z = 2.05. Both on purpose (DESIGN D10). Never add ground truth back into policy inputs.
+- The scripted policy reads ground truth (cloth pose, desk height). That makes it an upper bound, not a fair
+  competitor. Compare learned policies against the `nominal` script mode as well (DESIGN D10, M3).
+
+## Decisions from Johannis (2026-12-13, full text in docs/BRIEF.md)
+
+- Robot may stand closer to the desk; cloth stays 20 x 20 cm.
+- 8 N target force is fine (steady, light, not a scrub).
+- Streaks left behind are the failure that matters: model them (DESIGN D11, M2).
+- Test the learned policy on rooms the script can't handle: moved cloth, different desk height.
 
 ## How to work a milestone
 

@@ -30,6 +30,8 @@ from robosuite.utils.transform_utils import convert_quat
 
 ASSET_DIR = os.path.join(os.path.dirname(__file__), "assets")
 
+DESKVIEW_Z = 2.05  # world height of the top-down camera (nominal desk top 0.80 + 1.25 m)
+
 DEFAULT_TASK_CONFIG = dict(
     # desk: (depth along x, width along y, thickness). Brief says ~120 x 60 cm.
     desk_size=(0.60, 1.20, 0.05),
@@ -161,9 +163,11 @@ class DeskWipe(ManipulationEnv):
         arena.set_origin([0, 0, 0])
         # Top-down camera centred over the desk (the policy's main view). Image "up" is the desk front edge
         # in raw MuJoCo output; flip vertically for human viewing (robosuite images are upside down).
+        # Fixed in the world (like a camera on the robot or ceiling), NOT relative to the desk: if it moved with
+        # the desk, every desk height would look identical and the height test would leak nothing to measure.
         arena.set_camera(
             camera_name="deskview",
-            pos=[0.0, 0.0, self.desk_offset[2] + 1.25],
+            pos=[0.0, 0.0, DESKVIEW_Z],
             quat=[0.7071068, 0.0, 0.0, 0.7071068],
             camera_attribs=dict(fovy="55"),
         )

@@ -6,8 +6,9 @@ A Panda arm picks up a folded cloth and wipes a 120 x 60 cm desk the way a house
 S-sweep from back to front, steady pressure, edges and corners last. A scripted baseline generates demos, and
 ACT and Diffusion Policy (via LeRobot) are trained on them and compared with it.
 
-**Status:** stack verified end to end, scripted baseline working. Learned policies not trained yet.
-See `docs/MILESTONES.md`.
+**Status:** stack verified end to end, scripted baseline working. Plan updated 2026-12-13 with Johannis's
+answers (robot closer to the desk, model streaks, test the learned policy on rooms the script wasn't written
+for). Learned policies not trained yet. See `docs/MILESTONES.md`.
 
 | Scripted baseline (8 seeds) | |
 |---|---|

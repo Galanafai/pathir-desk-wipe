@@ -1,6 +1,7 @@
 # Questions and proposed changes for Johannis
 
-Draft for the Friday "send questions, change anything you think is wrong" step. Edit before sending.
+**Status: sent and answered (2026-12-13). The answers are in `docs/BRIEF.md`, "Answers from Johannis".**
+Kept below for the record; the sent version differed slightly.
 
 ---
 

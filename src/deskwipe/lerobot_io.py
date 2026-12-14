@@ -26,10 +26,10 @@ STATE_NAMES = [
     "grip_l",
     "grip_r",
     "pad_force",
-    "cloth_x",
-    "cloth_y",
-    "cloth_z",
 ]
+# No cloth pose and no desk height in the state, on purpose: those are sim ground truth. The policy has to find
+# the cloth from the cameras and the desk from contact force, which is the whole point of the generalization
+# test (DESIGN D10).
 ACTION_NAMES = ["dx", "dy", "dz", "dax", "day", "daz", "gripper"]
 
 
@@ -62,7 +62,7 @@ def env_kwargs() -> dict:
 def obs_to_frame(obs: dict) -> dict:
     """robosuite obs dict -> LeRobot observation dict (numpy, no batch dim). Images flipped upright, HWC uint8."""
     # robosuite squeezes 1-element observables (pad_force) to 0-d arrays, hence atleast_1d
-    keys = ["robot0_eef_pos", "robot0_eef_quat", "robot0_gripper_qpos", "pad_force", "cloth_pos"]
+    keys = ["robot0_eef_pos", "robot0_eef_quat", "robot0_gripper_qpos", "pad_force"]
     state = np.concatenate([np.atleast_1d(obs[k]) for k in keys]).astype(np.float32)
     frame = {"observation.state": state}
     for cam in CAMERAS:

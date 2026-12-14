@@ -88,10 +88,15 @@ A fixed Panda cannot reach every point of a 1.2 m wide desk. Measured with the f
 |---|---|---|---|---|---|
 | -0.46 (robosuite default) | 92% | 86% | 65% | 190 N | back corners at full extension, pad tilts and digs in |
 | **-0.44** | **95%** | **92%** | **94%** | 81 N | chosen |
-| -0.40 | 21% | 31% | n/a | | grasp fails when the cloth spawns close to the base |
+| -0.40 | 21% | 31% | n/a | | one of two seeds failed badly; cause NOT diagnosed (earlier docs guessed "grasp near the base"; unverified) |
 
-Uncovered area is a thin strip at the far +y side and the front edge near the robot. M1 lists the levers to
-close the gap to 95%.
+Uncovered area is a thin strip at the far +y side and the front edge near the robot.
+
+**Update 2026-12-13 (Johannis):** the robot may stand closer to the desk; the cloth stays 20 x 20 cm. So base_x
+is a free parameter again and M1 re-runs this table closer in (-0.42 to -0.34). The -0.40 failure must be
+diagnosed from video before trusting any closer setting. Moving closer helps the back corners and hurts the
+front edge (the arm folds badly near its own base), so the answer may also need the cloth spawn and the front
+row's approach adjusted.
 
 ### D6. Pressure: a force loop on top of OSC, using simulated pad force
 
@@ -100,7 +105,7 @@ The scripted expert instead integrates `z_cmd += 0.0004 * (pad_force - 8.0)` eac
 to [touch - 3 cm, touch + 1 cm]. Result: median 8.2 N against an 8 N target.
 
 `pad_force` is privileged (summed contact normal force from the sim). On hardware this would be a wrist F/T
-sensor or motor current. It is also in the policy's observation (`observation.state[9]`), which is fair for the
+sensor or motor current. It is also in the policy's observation (`observation.state[9]`, the last entry), which is fair for the
 same reason.
 
 ### D7. Learned policy outputs pose deltas, never forces
@@ -117,8 +122,10 @@ action. The policy then sees off-nominal states labeled with recoveries. Noise o
 
 ### D9. Observations
 
-`observation.state` (13): eef pos (3), eef quat (4), gripper finger qpos (2), pad force (1), cloth pos (3).
-Images: `deskview` (custom top-down camera 1.25 m above the desk centre, fovy 55) and `robot0_eye_in_hand`,
+`observation.state` (10): eef pos (3), eef quat (4), gripper finger qpos (2), pad force (1).
+No cloth pose and no desk height (removed 2026-12-13, see D10).
+Images: `deskview` (top-down camera fixed in the world at z = 2.05, over the desk centre, fovy 55) and
+`robot0_eye_in_hand`,
 both 96 x 96. The top-down view is what lets the policy see remaining dirt. Without it, BC can only replay the
 average sweep and the comparison means little.
 
@@ -126,11 +133,60 @@ Observed in recorded video: once the cloth is held, the wrist camera sees mostly
 little. If training is slow, try dropping it (remove it from `CAMERAS` in lerobot_io.py and re-record) and
 compare on 10 seeds before deciding.
 
+### D10. Privileged vs. nominal script, and no ground truth for the learned policy (2026-12-13)
+
+Johannis wants the learned policy tested on what a script can't handle: the cloth in a different spot, a
+different desk height. The original setup made that test meaningless:
+- `ScriptedWiper.reset()` reads the cloth pose (`env.cloth_grasp_pos()`, `env.cloth_yaw()`) straight from the
+  sim, so it "handles" any cloth position for free.
+- The learned policy's state included the cloth position (3 numbers of ground truth).
+
+Changes:
+1. **Learned policy: no ground truth.** `observation.state` no longer has cloth pose. The top-down camera is
+   fixed in the world, not attached to the desk, so desk height shows up in the image (and in contact force).
+   Done in code 2026-12-13.
+2. **Scripted baseline reported twice:**
+   - `privileged`: reads the true cloth pose and desk height. An upper bound, as if perception were perfect.
+   - `nominal`: assumes the cloth is at the centre of the nominal spawn region with yaw 0 and the desk top at
+     0.80. It still uses the force loop (touch sensing is legitimate). This is "a script written for one room".
+   To do in M3: a `perception: str = "privileged"` field on `WipeParams`, used only in `ScriptedWiper.reset()`.
+3. **Demos come from the privileged script over randomized rooms** (wider cloth spawn region, desk height range),
+   so the policy sees varied rooms and has to infer the room from its cameras.
+
+Expected outcome: privileged script best everywhere (it cheats), nominal script fails as soon as the cloth moves
+or the desk drops a few cm (it grasps at the wrong place or height), and the learned policy somewhere in between.
+Where the learned policy lands between those two is the result Johannis asked for.
+
+Measured 2026-12-13, privileged script, seed 3, desk top height sweep: grasp and wipe work from 0.74 to 0.86 m,
+but force in range falls from ~96% (0.80 to 0.86) to ~75% (0.74 and 0.77). Lower desks are harder even with
+perfect knowledge.
+
+### D11. Streak model (spec, to build in M2)
+
+Johannis: the failure that matters is **streaks left behind**, more than dirt being dragged. Today dirt simply
+vanishes under a pressing, flat pad, so there is no way to fail cleanly. Minimal model:
+
+- **Cloth load.** The active pad face has a dirt load `L`, starting at 0. Each dirt disc wiped adds 1.
+- **Streak sources** (checked every control step while the pad touches the desk, force > 0.5 N):
+  1. *Light or uneven contact:* 0.5 N <= force < `wipe_force_min` (2 N), or pad tilted past the flat limit.
+     Dirt under the pad is not removed, and the cells under the pad's trailing edge become streaked.
+  2. *Saturated cloth:* `L > load_cap`. Wiping still removes dirt, but the trailing-edge cells become streaked.
+- **Removing streaks.** A later pass with good contact (force >= 2 N, flat, `L <= load_cap`) clears streaked cells
+  under the pad. Same rule as dirt.
+- **Trailing edge** = the strip of the footprint along the edge opposite the pad's velocity, about 2 cm wide.
+- **Metric:** `streak_frac` = streaked cells / all cells at episode end. Proposed success add-on:
+  `streak_frac <= 0.01`.
+- **Rendering for video:** a fixed pool of thin, low-alpha visual boxes (for example 300) placed on streaked cells,
+  recycled. Visual only, no collision. Same pattern as the dirt discs.
+- **Parameters to start:** `load_cap = 200` (above the 150-disc nominal dirt, so the clean-face turn (S2) stays
+  optional on nominal desks; the heavy-dirt variant then exceeds it, which is a fair stress test), trailing strip
+  2 cm, light-contact floor 0.5 N.
+
+This makes the force loop matter for a second reason (light contact leaves streaks) and gives clean-face turning
+(S2) a real purpose later. Keep it simple: no fluid model, no partial dirt transfer.
+
 ## What the learned policy can and cannot be expected to do
 
-The scripted sweep ignores where the dirt is. A learned policy with a camera *could* learn to skip clean areas,
-but it only imitates a dirt-blind expert, so it won't learn that unless the demos show it. Expect the scripted
-policy to win on coverage and force in the nominal setting. The interesting comparison is robustness (EVAL.md:
-shifted desk height, more dirt, different cloth start).
-If time allows, a "dirt-aware" expert variant (skip rows with no dirt) is the single change most likely to give
-the learned policy something the baseline lacks. Listed as an optional milestone.
+The scripted sweep ignores where the dirt is, and so will a policy imitating it. Nominal rooms: expect the
+privileged script to win. Shifted rooms (D10): that's where the learned policy can beat the nominal script.
+A "dirt-aware" expert (skip clean rows) remains an optional extra.
