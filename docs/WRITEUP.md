@@ -5,28 +5,25 @@ Galanafai Windross, December 2026. Video: `results/final_video.mp4` (78 s; secon
 
 ## What was hard, and what I'd do next (the half page)
 
-**Reach.** A fixed arm barely covers a 1.2 m desk. The arm lagged 16 cm behind its target and cut every corner, and
-when it did reach the far corners it got stuck at its joint limits. Standing closer did not help this arm. Corner
-waits, a reach limit that shrinks on lower desks, and a force guard took coverage from 92% to 96%.
+**Reach and pressure.** A fixed arm barely covers a 1.2 m desk: it cut corners and got stuck at joint limits in the
+far ones. Corner waits, a reach limit and a force guard took coverage from 92% to 96%. Pressing to a fixed depth gave
+40 to 360 N spikes; a force loop holds about 8 N, with brief corner peaks near 75 N.
 
-**Steady pressure.** Pressing to a fixed depth gave 40 to 360 N spikes. A force loop holds about 8 to 9 N, but
-brief peaks around 75 N remain at corners.
+**An honest comparison.** With the true cloth position hidden from it, the first learned policy (ACT, cameras and touch
+only) removes about three times as much dirt in new rooms as a script written for one room (60% vs 21%), but far less
+than a script with perfect knowledge (96%). With the cloth on a side it never saw, it reaches toward it and never
+grasps it. Even in the default room most runs fall short, mostly by stopping partway: the rows look alike and one
+camera frame doesn't show how far along it is.
 
-**An honest comparison.** At first both the script and the learned policy read the cloth position straight from
-the simulator, so "handles a moved cloth" meant nothing. Without that, the learned policy (ACT, cameras and touch
-only) removes about three times as much dirt as a script written for one room (60% vs 21% in new rooms), but stays
-well below a script with perfect knowledge (96%). It does not extrapolate: with the cloth on the side it never saw,
-it reaches toward it and never grasps it. And half its runs fall short even in the default room, mostly by stopping
-partway, because the rows look alike and one camera frame doesn't show how far along it is.
+**What a second run showed.** v2 added a sense of progress, demos with the cloth anywhere, twice the demos and
+three times the training. It now picks up a cloth on the left (41% of the dirt
+removed there, 1% before). Elsewhere it is not better: in new rooms it reaches 95% clean about as often as v1 (30% vs
+35% of runs) but leaves more streaks, so success fell from 25% to 5%. Turning off temporal ensembling on the same
+model cut streaks from 5.1% to 1.6% and raised success to 30%. The other changes went in together, so their effects are mixed.
 
-**What a second run showed.** I gave the policy a sense of progress, demos with the cloth anywhere left to right,
-twice as many demos and three times the training steps. It now picks up a cloth on the left and removes 41% of the
-dirt there (1% before), but it is not better overall: in new rooms it removes 57% (60% before), succeeds less often
-and streaks more. Several things changed at once, so I can't say which one hurt.
-
-**Next.** Change one thing at a time, starting with temporal ensembling (without it, success in new rooms was 30% vs
-5%). Demos at desk heights 0.72 to 0.88 m. Add the clean-face turn, since a heavily soiled desk saturated the cloth
-and left 42% of it streaked. Then the lamp and phone.
+**Next.** Change one thing at a time, starting with ensembling off. Pick checkpoints on more than 10 validation
+desks (the chosen one scored 30% there and 5% on the test desks). Demos at desk heights 0.72 to 0.88 m. Add the
+clean-face turn, since a heavily soiled desk saturated the cloth and left 42% of it streaked. Then the lamp and phone.
 
 ## Results summary
 
